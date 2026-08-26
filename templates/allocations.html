@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Allocations — DigiWill{% endblock %}
+{% block page_title %}Asset Allocations{% endblock %}
+{% block content %}
+<div class="section-header">
+  <div>
+    <div class="section-title">Asset Allocation</div>
+    <div class="section-subtitle">Assign each asset to nominees with percentage share</div>
+  </div>
+</div>
+
+<div id="allocationsContent">
+  <div style="text-align:center;padding:60px;color:var(--text-muted);"><span class="spinner"></span></div>
+</div>
+
+<div class="modal-overlay" id="allocModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="allocModalTitle">Allocate Asset</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;" id="allocModalSub">Set % share for each nominee</div>
+      </div>
+      <button class="modal-close" onclick="closeAllocModal()">✕</button>
+    </div>
+    <div id="allocSliders" style="margin-bottom:14px;"></div>
+    <div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:var(--radius-sm);padding:13px 16px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;color:var(--text-secondary);font-weight:600;">Total Allocated</span>
+      <div>
+        <span id="totalPercent" style="font-size:22px;font-weight:700;color:var(--text-primary);">0%</span>
+        <span id="totalStatus" style="font-size:12px;margin-left:8px;color:var(--text-muted);"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeAllocModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAllocations()">Save Allocations</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let summaryData = null;
+
+async function loadAllocations() {
+  try { summaryData = await api('/api/allocations/summary'); renderAllocations(); }
+  catch(err) { showToast('Failed to load','error'); }
+}
+
+function renderAllocations() {
+  const el = document.getElementById('allocationsContent');
+  if (!summaryData || summaryData.assets.length === 0) {
+    el.innerHTML = `<div class="card"><div class="empty-state">
+      <div class="empty-state-icon">📊</div>
+      <div class="empty-state-title">No Assets to Allocate</div>
+      <div class="empty-state-desc">Add assets and nominees first.</div>
+      <a href="/assets" class="btn btn-primary btn-sm" style="margin-right:8px;">Add Assets</a>
+      <a href="/nominees" class="btn btn-outline btn-sm">Add Nominees</a>
+    </div></div>`;
+    return;
+  }
+  if (summaryData.nominees.length === 0) {
+    el.innerHTML = `<div class="card"><div class="empty-state">
+      <div class="empty-state-icon">👥</div>
+      <div class="empty-state-title">No Nominees Registered</div>
+      <a href="/nominees" class="btn btn-primary btn-sm" style="margin-top:8px;">Add Nominees</a>
+    </div></div>`;
+    return;
+  }
+  el.innerHTML = summaryData.assets.map(asset => {
+    const t = assetTypes[asset.asset_type] || assetTypes.other;
+    const allocated = asset.allocated_percent;
+    const statusBadge = allocated >= 100
+      ? `<span class="badge badge-green">✓ Fully Allocated</span>`
+      : allocated > 0
+        ? `<span class="badge badge-amber">${allocated.toFixed(0)}% Allocated</span>`
+        : `<span class="badge badge-gray">Not Allocated</span>`;
+    const nomineeRows = asset.nominees.length > 0
+      ? asset.nominees.map(n => `
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+          <div style="width:28px;height:28px;background:var(--blue-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--blue);">${n.nominee_name[0]}</div>
+          <div style="flex:1;"><div style="font-size:13px;font-weight:600;">${n.nominee_name}</div><div style="font-size:11px;color:var(--text-muted);">${n.relationship}</div></div>
+          <span class="percent-badge">${n.percentage}%</span>
+          <div style="font-size:12px;color:var(--text-muted);">${formatCurrency(asset.estimated_value*n.percentage/100)}</div>
+        </div>`).join('')
+      : `<div style="padding:10px 0;color:var(--text-muted);font-size:13px;text-align:center;">No nominees allocated yet</div>`;
+    return `<div class="card" style="margin-bottom:14px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:12px;flex:1;">
+          <div class="asset-icon" style="background:${t.bg};color:${t.color};width:42px;height:42px;font-size:19px;">${t.icon}</div>
+          <div>
+            <div style="font-weight:700;font-size:15px;color:var(--text-primary);">${asset.asset_name}</div>
+            <div style="font-size:13px;color:var(--text-muted);">${t.label} · ${formatCurrency(asset.estimated_value)}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">${statusBadge}
+          <button class="btn btn-primary btn-sm" onclick="openAllocModal(${asset.asset_id})">Allocate</button>
+        </div>
+      </div>
+      <div class="progress-bar" style="margin-bottom:14px;">
+        <div class="progress-fill" style="width:${Math.min(allocated,100)}%;background:${allocated>=100?'var(--green)':'var(--blue)'};"></div>
+      </div>
+      ${nomineeRows}
+    </div>`;
+  }).join('');
+}
+
+let currentAssetId = null;
+
+function openAllocModal(assetId) {
+  currentAssetId = assetId;
+  const asset = summaryData.assets.find(a=>a.asset_id===assetId);
+  document.getElementById('allocModalTitle').textContent = `Allocate: ${asset.asset_name}`;
+  document.getElementById('allocModalSub').textContent = `Value: ${formatCurrency(asset.estimated_value)} · Set % for each nominee`;
+  const slidersEl = document.getElementById('allocSliders');
+  slidersEl.innerHTML = summaryData.nominees.map(n => {
+    const existing = asset.nominees.find(x=>x.nominee_name===n.name);
+    const val = existing ? existing.percentage : 0;
+    return `<div class="allocation-item">
+      <div class="allocation-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:30px;height:30px;background:var(--blue-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--blue);">${n.name[0]}</div>
+          <div><div style="font-size:13.5px;font-weight:600;">${n.name}</div><div style="font-size:11px;color:var(--text-muted);">${n.relationship}</div></div>
+        </div>
+        <div class="percent-badge" id="pct_${n.id}">${val}%</div>
+      </div>
+      <input type="range" min="0" max="100" step="1" value="${val}" id="slider_${n.id}" oninput="updateSlider(${n.id},this.value)">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:3px;">
+        <span>0%</span><span id="val_${n.id}">${formatCurrency(asset.estimated_value*val/100)}</span><span>100%</span>
+      </div>
+    </div>`;
+  }).join('');
+  updateTotalPercent();
+  document.getElementById('allocModal').classList.add('active');
+}
+
+function updateSlider(nomineeId, value) {
+  document.getElementById(`pct_${nomineeId}`).textContent = `${value}%`;
+  const asset = summaryData.assets.find(a=>a.asset_id===currentAssetId);
+  const valEl = document.getElementById(`val_${nomineeId}`);
+  if (valEl) valEl.textContent = formatCurrency(asset.estimated_value*value/100);
+  updateTotalPercent();
+}
+
+function updateTotalPercent() {
+  let total = 0;
+  summaryData.nominees.forEach(n => {
+    const s = document.getElementById(`slider_${n.id}`);
+    if (s) total += parseInt(s.value);
+  });
+  const el = document.getElementById('totalPercent');
+  const st = document.getElementById('totalStatus');
+  el.textContent = `${total}%`;
+  el.style.color = total>100 ? 'var(--red)' : total===100 ? 'var(--green)' : 'var(--text-primary)';
+  st.textContent = total>100 ? '⚠ Exceeds 100%' : total===100 ? '✓ Perfect' : `${100-total}% remaining`;
+  st.style.color = total>100 ? 'var(--red)' : total===100 ? 'var(--green)' : 'var(--text-muted)';
+}
+
+function closeAllocModal() { document.getElementById('allocModal').classList.remove('active'); }
+
+async function saveAllocations() {
+  const allocations = [];
+  summaryData.nominees.forEach(n => {
+    const s = document.getElementById(`slider_${n.id}`);
+    if (s) allocations.push({nominee_id:n.id, percentage:parseInt(s.value)});
+  });
+  if (allocations.reduce((s,a)=>s+a.percentage,0) > 100) { showToast('Total cannot exceed 100%','error'); return; }
+  try {
+    await api('/api/allocations','POST',{asset_id:currentAssetId,allocations});
+    showToast('Allocations saved','success');
+    closeAllocModal(); loadAllocations();
+  } catch(err) { showToast(err.message||'Failed to save','error'); }
+}
+
+document.getElementById('allocModal').addEventListener('click', e => {
+  if(e.target===document.getElementById('allocModal')) closeAllocModal();
+});
+loadAllocations();
+</script>
+{% endblock %}

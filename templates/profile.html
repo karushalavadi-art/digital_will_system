@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Profile — DigiWill{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><div class="card-title">Personal Information</div></div>
+      <div style="text-align:center;margin-bottom:22px;">
+        <div id="avatarDiv" style="width:72px;height:72px;background:var(--blue);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#fff;margin:0 auto 12px;">?</div>
+        <div style="font-weight:700;font-size:17px;" id="profileName">Loading...</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:3px;" id="profileEmail">—</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" id="profileSince"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" id="pfFullName">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="pfEmail" disabled style="background:var(--bg-primary);color:var(--text-muted);">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input type="tel" class="form-control" id="pfPhone">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date of Birth</label>
+          <input type="date" class="form-control" id="pfDob">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea class="form-control" id="pfAddress" style="min-height:72px;"></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="updateProfile()" id="saveProfileBtn" style="width:100%;justify-content:center;">Save Changes</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><div class="card-title">Change Password</div></div>
+      <div class="form-group">
+        <label class="form-label">Current Password</label>
+        <div style="position:relative;">
+          <input type="password" class="form-control" id="curPwd" placeholder="Enter current password">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('curPwd', this)" style="cursor:pointer;">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password</label>
+        <div style="position:relative;">
+          <input type="password" class="form-control" id="newPwd" placeholder="Min 6 characters">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('newPwd', this)" style="cursor:pointer;">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm New Password</label>
+        <div style="position:relative;">
+          <input type="password" class="form-control" id="confPwd" placeholder="Repeat new password">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('confPwd', this)" style="cursor:pointer;">👁</button>
+        </div>
+      </div>
+      <button class="btn btn-outline" onclick="changePassword()" id="changePwdBtn" style="width:100%;justify-content:center;">Update Password</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Quick Links</div></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a href="/dashboard"  class="btn btn-outline" style="justify-content:center;">📊 Dashboard</a>
+        <a href="/will"       class="btn btn-outline" style="justify-content:center;">📜 My Will</a>
+        <a href="/logout"     class="btn btn-danger"  style="justify-content:center;">⏻ Sign Out</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadProfile() {
+  try {
+    const data = await api('/api/profile');
+    document.getElementById('pfFullName').value = data.full_name||'';
+    document.getElementById('pfEmail').value    = data.email||'';
+    document.getElementById('pfPhone').value    = data.phone||'';
+    document.getElementById('pfDob').value      = data.date_of_birth||'';
+    document.getElementById('pfAddress').value  = data.address||'';
+    document.getElementById('profileName').textContent  = data.full_name;
+    document.getElementById('profileEmail').textContent = data.email;
+    document.getElementById('profileSince').textContent = `Member since ${data.created_at}`;
+    document.getElementById('avatarDiv').textContent    = data.full_name[0].toUpperCase();
+  } catch(err) { showToast('Failed to load profile','error'); }
+}
+
+async function updateProfile() {
+  const phone = document.getElementById('pfPhone').value.trim();
+  if (phone && !validatePhoneNumber(phone)) {
+    showToast('Please enter a valid 10-digit phone number', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('saveProfileBtn');
+  setLoading(btn,true);
+  try {
+    await api('/api/profile','PUT',{
+      full_name:document.getElementById('pfFullName').value,
+      phone:phone,
+      date_of_birth:document.getElementById('pfDob').value,
+      address:document.getElementById('pfAddress').value
+    });
+    showToast('Profile updated','success');
+    loadProfile();
+  } catch(err) { showToast(err.message||'Update failed','error'); }
+  setLoading(btn,false);
+}
+
+async function changePassword() {
+  const np = document.getElementById('newPwd').value;
+  const cp = document.getElementById('confPwd').value;
+  if (np!==cp) { showToast('Passwords do not match','error'); return; }
+  if (!np||np.length<6) { showToast('Min 6 characters required','error'); return; }
+  const btn = document.getElementById('changePwdBtn');
+  setLoading(btn,true);
+  try {
+    await api('/api/profile','PUT',{current_password:document.getElementById('curPwd').value,new_password:np});
+    document.getElementById('curPwd').value='';
+    document.getElementById('newPwd').value='';
+    document.getElementById('confPwd').value='';
+    showToast('Password changed','success');
+  } catch(err) { showToast(err.message||'Failed','error'); }
+  setLoading(btn,false);
+}
+loadProfile();
+
+// Add real-time phone validation listener
+const pfPhoneField = document.getElementById('pfPhone');
+if (pfPhoneField) {
+  pfPhoneField.addEventListener('input', (e) => {
+    const phone = e.target.value;
+    const digits = phone.replace(/\D/g, '');
+    
+    // Check first digit is 6-9
+    if (digits.length > 0) {
+      const firstDigit = parseInt(digits.charAt(0));
+      if (firstDigit < 6 || firstDigit > 9) {
+        e.target.value = '';
+        showToast('Phone number must start with 6-9', 'error');
+        clearPhoneValidationError('pfPhone');
+        return;
+      }
+    }
+    
+    // Enforce 10-digit limit
+    if (digits.length > 10) {
+      e.target.value = digits.slice(0, 10);
+      showToast('Maximum 10 digits allowed', 'info');
+      return;
+    }
+    
+    if (phone && !validatePhoneNumber(phone)) {
+      showPhoneValidationError('pfPhone');
+    } else {
+      clearPhoneValidationError('pfPhone');
+    }
+  });
+}
+</script>
+{% endblock %}

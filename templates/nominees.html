@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}Nominees — DigiWill{% endblock %}
+{% block page_title %}Nominees{% endblock %}
+{% block content %}
+<div class="section-header">
+  <div>
+    <div class="section-title">Nominee Registry</div>
+    <div class="section-subtitle">Manage your beneficiaries</div>
+  </div>
+  <button class="btn btn-primary" onclick="openNomineeModal()">+ Add Nominee</button>
+</div>
+
+<div id="nomineesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">
+  <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted);"><span class="spinner"></span></div>
+</div>
+
+<div class="modal-overlay" id="nomineeModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="nomineeModalTitle">Add Nominee</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">Enter complete beneficiary details</div>
+      </div>
+      <button class="modal-close" onclick="closeNomineeModal()">✕</button>
+    </div>
+    <input type="hidden" id="nomineeId">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input type="text" class="form-control" id="nomFullName" placeholder="Nominee's full legal name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Relationship *</label>
+        <select class="form-control" id="nomRelationship">
+          <option value="">-- Select Relationship --</option>
+          <option value="Spouse">Spouse</option>
+          <option value="Son">Son</option>
+          <option value="Daughter">Daughter</option>
+          <option value="Father">Father</option>
+          <option value="Mother">Mother</option>
+          <option value="Brother">Brother</option>
+          <option value="Sister">Sister</option>
+          <option value="Grandson">Grandson</option>
+          <option value="Granddaughter">Granddaughter</option>
+          <option value="Grandfather">Grandfather</option>
+          <option value="Grandmother">Grandmother</option>
+          <option value="Uncle">Uncle</option>
+          <option value="Aunt">Aunt</option>
+          <option value="Nephew">Nephew</option>
+          <option value="Niece">Niece</option>
+          <option value="Friend">Friend</option>
+          <option value="Business Partner">Business Partner</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-control" id="nomEmail" placeholder="nominee@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" class="form-control" id="nomPhone" placeholder="+91 98765 43210" maxlength="13">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date of Birth</label>
+        <input type="date" class="form-control" id="nomDob">
+      </div>
+      <div class="form-group">
+        <label class="form-label">ID Proof Type</label>
+        <select class="form-control" id="nomIdType">
+          <option value="">-- Select ID Type --</option>
+          <option value="Aadhaar Card">Aadhaar Card</option>
+          <option value="PAN Card">PAN Card</option>
+          <option value="Passport">Passport</option>
+          <option value="Voter ID">Voter ID</option>
+          <option value="Driving License">Driving License</option>
+          <option value="Ration Card">Ration Card</option>
+          <option value="Bank Passbook">Bank Passbook</option>
+          <option value="Birth Certificate">Birth Certificate</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">ID Proof Number</label>
+        <input type="text" class="form-control" id="nomIdNumber" placeholder="ID document number">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" class="form-control" id="nomAddress" placeholder="Nominee's address">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeNomineeModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveNomineeBtn" onclick="saveNominee()">Save Nominee</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const relIcons = {Spouse:'💑',Son:'👦',Daughter:'👧',Father:'👨',Mother:'👩',Brother:'👱',Sister:'👧',Grandson:'👶',Granddaughter:'👶',Friend:'🤝','Business Partner':'💼',Other:'👤'};
+let nominees = [];
+
+const idValidators = {
+  'Aadhaar Card': { 
+    regex: /^\d{12}$/, placeholder: '12-digit Aadhaar Number', msg: 'Must be exactly 12 digits',
+    maxLength: 12, filter: (val) => val.replace(/\D/g, '')
+  },
+  'PAN Card': { 
+    regex: /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i, placeholder: 'ABCDE1234F', msg: 'Must be 5 letters, 4 digits, 1 letter',
+    maxLength: 10, filter: (val) => val.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  },
+  'Passport': { 
+    regex: /^[A-Z][0-9]{7}$/i, placeholder: 'A1234567', msg: 'Must be 1 letter followed by 7 digits',
+    maxLength: 8, filter: (val) => val.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  },
+  'Voter ID': { 
+    regex: /^[A-Z]{3}[0-9]{7}$/i, placeholder: 'ABC1234567', msg: 'Must be 3 letters followed by 7 digits',
+    maxLength: 10, filter: (val) => val.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  }
+};
+
+function validateIdNumber(type, number) {
+  if (!type || !number) return true;
+  const validator = idValidators[type];
+  if (!validator) return true; // no strict regex for this type
+  return validator.regex.test(number.replace(/\s/g, ''));
+}
+
+async function loadNominees() {
+  try { nominees = await api('/api/nominees'); renderNominees(); }
+  catch(err) { showToast('Failed to load nominees','error'); }
+}
+
+function renderNominees() {
+  const grid = document.getElementById('nomineesGrid');
+  if (nominees.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;" class="empty-state">
+      <div class="empty-state-icon">👥</div>
+      <div class="empty-state-title">No Nominees Added Yet</div>
+      <div class="empty-state-desc">Add family members as nominees to receive your assets.</div>
+      <button class="btn btn-primary" onclick="openNomineeModal()">+ Add Nominee</button>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = nominees.map(n => `
+    <div class="card" style="border-top:3px solid var(--blue);">
+      <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;">
+        <div style="width:44px;height:44px;background:var(--blue-dim);border:1px solid rgba(37,99,235,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${relIcons[n.relationship]||'👤'}</div>
+        <div style="flex:1;">
+          <div style="font-weight:700;font-size:15px;margin-bottom:3px;color:var(--text-primary);">${n.full_name}</div>
+          <span class="badge badge-blue">${n.relationship}</span>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-outline btn-sm" onclick="editNominee(${n.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteNominee(${n.id},'${n.full_name.replace(/'/g,'')}')">✕</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${n.email?`<div style="font-size:12px;color:var(--text-secondary);">📧 ${n.email}</div>`:''}
+        ${n.phone?`<div style="font-size:12px;color:var(--text-secondary);">📞 ${n.phone}</div>`:''}
+        ${n.id_proof_type?`<div style="font-size:12px;color:var(--text-secondary);">🪪 ${n.id_proof_type}: ${n.id_proof_number||'—'}</div>`:''}
+      </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;color:var(--text-muted);">Assets: <strong>${n.assets_assigned}</strong></span>
+        <span style="font-size:11px;color:var(--text-muted);">Added ${n.created_at}</span>
+      </div>
+    </div>`).join('');
+}
+
+function openNomineeModal(editData=null) {
+  document.getElementById('nomineeModalTitle').textContent = editData ? 'Edit Nominee' : 'Add Nominee';
+  document.getElementById('nomineeId').value        = editData ? editData.id : '';
+  document.getElementById('nomFullName').value      = editData ? editData.full_name : '';
+  document.getElementById('nomRelationship').value  = editData ? editData.relationship : '';
+  document.getElementById('nomEmail').value         = editData ? (editData.email||'') : '';
+  document.getElementById('nomPhone').value         = editData ? (editData.phone||'') : '';
+  document.getElementById('nomDob').value           = editData ? (editData.date_of_birth||'') : '';
+  document.getElementById('nomIdType').value        = editData ? (editData.id_proof_type||'') : '';
+  document.getElementById('nomIdNumber').value      = editData ? (editData.id_proof_number||'') : '';
+  document.getElementById('nomAddress').value       = editData ? (editData.address||'') : '';
+  document.getElementById('saveNomineeBtn').textContent = editData ? 'Update Nominee' : 'Save Nominee';
+  
+  // ID Proof Logic
+  const idTypeSelect = document.getElementById('nomIdType');
+  const idNumInput = document.getElementById('nomIdNumber');
+  
+  function updateIdNumField() {
+    if (idTypeSelect.value) {
+      idNumInput.disabled = false;
+      const v = idValidators[idTypeSelect.value];
+      idNumInput.placeholder = v ? v.placeholder : 'Enter ID number';
+      if (v && v.maxLength) {
+        idNumInput.maxLength = v.maxLength;
+      } else {
+        idNumInput.removeAttribute('maxlength');
+      }
+      // Re-run filter on current value if type changes
+      if (idNumInput.value) {
+        idNumInput.dispatchEvent(new Event('input'));
+      }
+    } else {
+      idNumInput.disabled = true;
+      idNumInput.value = '';
+      idNumInput.placeholder = "Select ID Type first";
+      idNumInput.removeAttribute('maxlength');
+    }
+  }
+  
+  idTypeSelect.onchange = updateIdNumField;
+  updateIdNumField(); // set initial state
+  
+  // Real-time ID Proof filtering
+  idNumInput.addEventListener('input', (e) => {
+    const type = idTypeSelect.value;
+    if (!type) return;
+    const v = idValidators[type];
+    if (v && v.filter) {
+      const filtered = v.filter(e.target.value);
+      if (filtered !== e.target.value) {
+        e.target.value = filtered;
+      }
+    }
+  });
+  
+  // Add phone validation listener
+  const phoneField = document.getElementById('nomPhone');
+  phoneField.addEventListener('input', (e) => {
+    const phone = e.target.value;
+    const digits = phone.replace(/\D/g, '');
+    
+    // Check first digit is 6-9
+    if (digits.length > 0) {
+      const firstDigit = parseInt(digits.charAt(0));
+      if (firstDigit < 6 || firstDigit > 9) {
+        e.target.value = '';
+        showToast('Phone number must start with 6-9', 'error');
+        clearPhoneValidationError('nomPhone');
+        return;
+      }
+    }
+    
+    // Enforce 10-digit limit
+    if (digits.length > 10) {
+      e.target.value = digits.slice(0, 10);
+      showToast('Maximum 10 digits allowed', 'info');
+      return;
+    }
+    
+    if (phone && !validatePhoneNumber(phone)) {
+      showPhoneValidationError('nomPhone');
+    } else {
+      clearPhoneValidationError('nomPhone');
+    }
+  });
+  
+  document.getElementById('nomineeModal').classList.add('active');
+}
+
+function closeNomineeModal() { document.getElementById('nomineeModal').classList.remove('active'); }
+function editNominee(id) { const n = nominees.find(x=>x.id===id); if(n) openNomineeModal(n); }
+
+async function saveNominee() {
+  const name = document.getElementById('nomFullName').value.trim();
+  const rel  = document.getElementById('nomRelationship').value;
+  const phone = document.getElementById('nomPhone').value.trim();
+  const email = document.getElementById('nomEmail').value.trim();
+  const idType = document.getElementById('nomIdType').value;
+  const idNum = document.getElementById('nomIdNumber').value.trim();
+  
+  if (!name||!rel) { showToast('Name and relationship required','error'); return; }
+  if (phone && !validatePhoneNumber(phone)) { showToast('Please enter a valid phone number (10 digits)', 'error'); return; }
+  if (email && !validateEmail(email)) { showToast('Please enter a valid email address', 'error'); showEmailValidationError('nomEmail'); return; }
+  
+  if (idType && !idNum) { showToast('Please enter the ID Proof Number', 'error'); return; }
+  if (idType && idNum && !validateIdNumber(idType, idNum)) {
+    const msg = idValidators[idType] ? idValidators[idType].msg : 'Invalid format';
+    showToast(`Invalid ${idType}: ${msg}`, 'error');
+    return;
+  }
+  
+  const btn = document.getElementById('saveNomineeBtn');
+  setLoading(btn,true);
+  const id = document.getElementById('nomineeId').value;
+  const data = { full_name:name, relationship:rel,
+    email:document.getElementById('nomEmail').value,
+    phone:phone,
+    date_of_birth:document.getElementById('nomDob').value,
+    id_proof_type:document.getElementById('nomIdType').value,
+    id_proof_number:document.getElementById('nomIdNumber').value,
+    address:document.getElementById('nomAddress').value };
+  try {
+    if (id) { await api(`/api/nominees/${id}`,'PUT',data); showToast('Nominee updated','success'); }
+    else    { await api('/api/nominees','POST',data);      showToast('Nominee added','success'); }
+    closeNomineeModal(); loadNominees();
+  } catch(err) { showToast(err.message||'Failed to save','error'); }
+  setLoading(btn,false);
+}
+
+function deleteNominee(id,name) {
+  confirmDelete(`Delete nominee "<strong>${name}</strong>"?`, async () => {
+    try { await api(`/api/nominees/${id}`,'DELETE'); showToast('Nominee removed','success'); loadNominees(); }
+    catch(err) { showToast('Failed to delete','error'); }
+  });
+}
+
+document.getElementById('nomineeModal').addEventListener('click', e => {
+  if(e.target===document.getElementById('nomineeModal')) closeNomineeModal();
+});
+loadNominees();
+</script>
+{% endblock %}

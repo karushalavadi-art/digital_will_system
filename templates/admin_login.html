@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block public_content %}
+<style>
+.public-page {
+  background:
+    linear-gradient(160deg, rgba(10,20,60,0.72) 0%, rgba(30,42,74,0.65) 50%, rgba(10,20,60,0.78) 100%),
+    url("{{ url_for('static', filename='images/image.png') }}") center center / cover no-repeat !important;
+}
+</style>
+<div class="public-page">
+  <div class="auth-container">
+    <div class="auth-card" style="border-top:4px solid var(--red);">
+      <div class="auth-brand">
+        <div class="auth-brand-icon" style="background:#fef2f2;border-color:#fecaca;color:var(--red);">🛡</div>
+        <div class="auth-brand-name">Admin Panel</div>
+        <div class="auth-brand-tagline">DigiWill — Restricted Access</div>
+      </div>
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;margin-bottom:20px;display:flex;align-items:center;gap:9px;">
+        <span style="color:var(--red);">⚠</span>
+        <span style="font-size:12px;color:#b91c1c;">Authorized administrators only.</span>
+      </div>
+      <form id="adminLoginForm">
+        <!-- 
+        <div class="form-group">
+          <label class="form-label">Admin Username</label>
+          <input type="text" class="form-control" id="username" placeholder="Enter username" required style="border-color:#fca5a5;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div style="position:relative;">
+            <input type="password" class="form-control" id="password" placeholder="Enter password" required style="border-color:#fca5a5;">
+            <button type="button" class="password-toggle" onclick="togglePasswordVisibility('password', this)" style="cursor:pointer;">👁</button>
+          </div>
+        </div>
+        -->
+        <buttton type="submit" class="btn" id="loginBtn"
+          style="width:100%;justify-content:center;background:var(--red);color:#fff;border-color:var(--red);">
+          🛡 Sign In as Admin
+        </button>
+      </form>
+      <div class="auth-footer" style="margin-top:16px;"><a href="/login" style="color:var(--text-muted);">← Back to User Login</a></div>
+    </div>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  setLoading(btn,true);
+  try {
+    const res = await api('/admin/login','POST',{username:document.getElementById('username').value,password:document.getElementById('password').value});
+    if (res.success) { showToast('Welcome, Admin!','success'); setTimeout(()=>window.location.href=res.redirect,700); }
+  } catch(err) { showToast(err.message||'Invalid credentials','error'); setLoading(btn,false); }
+});
+</script>
+{% endblock %}

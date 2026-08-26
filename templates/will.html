@@ -1,0 +1,899 @@
+{% extends "base.html" %}
+{% block title %}My Will — DigiWill{% endblock %}
+{% block page_title %}My Will{% endblock %}
+{% block content %}
+
+<div class="section-header">
+  <div>
+    <div class="section-title">Digital Will</div>
+    <div class="section-subtitle">Create, manage and submit your last will and testament</div>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-outline" onclick="previewWill()" id="previewBtn">👁 Preview</button>
+    <button class="btn btn-outline" onclick="saveWill('draft')" id="draftBtn">💾 Save Draft</button>
+    <button class="btn btn-primary" onclick="submitWill()" id="finalizeBtn">📤 Submit for Review</button>
+  </div>
+</div>
+
+<!-- Approved Banner -->
+<div id="approvedBanner" style="display:none;background:var(--green-dim);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:16px 20px;margin-bottom:20px;align-items:center;gap:16px;backdrop-filter:blur(8px);">
+  <div style="width:44px;height:44px;background:rgba(16,185,129,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--green);flex-shrink:0;">✓</div>
+  <div style="flex:1;">
+    <div style="font-weight:700;color:var(--green);font-size:15px;">Your Will is Officially Approved!</div>
+    <div style="font-size:13px;color:var(--text-secondary);margin-top:2px;" id="approvedDate"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-shrink:0;">
+    <button class="btn btn-success" onclick="downloadApprovedWill()" id="downloadBtn">⬇ Download Official Will</button>
+    <button class="btn btn-outline" onclick="openDeleteModal()" id="deleteBtn" style="border-color:var(--red);color:var(--red);">🗑 Delete & Rewrite</button>
+  </div>
+</div>
+
+<!-- Submitted Banner -->
+<div id="submittedBanner" style="display:none;background:var(--amber-dim);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:16px 20px;margin-bottom:20px;align-items:center;gap:16px;backdrop-filter:blur(8px);">
+  <div style="width:44px;height:44px;background:rgba(245,158,11,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--amber);flex-shrink:0;">📤</div>
+  <div style="flex:1;">
+    <div style="font-weight:700;color:var(--amber);font-size:15px;">Your Will is Submitted & Read-Only</div>
+    <div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">This will cannot be edited. Delete and rewrite if you need to make changes.</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-shrink:0;">
+    <button class="btn btn-outline" onclick="openDeleteModal()" id="deleteSubmittedBtn" style="border-color:var(--red);color:var(--red);">🗑 Delete & Rewrite</button>
+  </div>
+</div>
+
+<!-- Rejected Banner -->
+<div id="rejectedBanner" style="display:none;background:var(--red-dim);border:1px solid rgba(239,68,68,0.3);border-radius:10px;padding:16px 20px;margin-bottom:20px;align-items:center;gap:16px;backdrop-filter:blur(8px);">
+  <div style="width:44px;height:44px;background:rgba(239,68,68,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--red);flex-shrink:0;">✗</div>
+  <div style="flex:1;">
+    <div style="font-weight:700;color:var(--red);font-size:15px;">Will Returned for Revision</div>
+    <div style="font-size:13px;color:var(--text-secondary);margin-top:2px;" id="rejectedRemarks"></div>
+  </div>
+</div>
+
+<!-- Pending Banner -->
+<div id="pendingBanner" style="display:none;background:var(--amber-dim);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:14px 20px;margin-bottom:20px;align-items:center;gap:14px;backdrop-filter:blur(8px);">
+  <div style="font-size:20px;">⏳</div>
+  <div style="font-size:13px;color:var(--text-secondary);font-weight:600;">Your will is submitted and awaiting admin review. The will is now read-only. To make changes, you must delete and rewrite the entire will.</div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
+        <div class="card-title">Will Details</div>
+        <span id="editLockBadge" style="display:none;" class="badge badge-amber">🔒 Read Only</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Will Title</label>
+        <input type="text" class="form-control" id="willTitle" value="My Last Will and Testament">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Personal Message to Family</label>
+        <textarea class="form-control" id="personalMessage" placeholder="Write a personal message to your family and loved ones..." style="min-height:130px;"></textarea>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Executor Details</div><div class="card-subtitle">Person responsible for executing this will</div></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Executor Full Name *</label>
+        <input type="text" class="form-control" id="executorName" placeholder="Full name of the executor">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mobile Number</label>
+          <input type="tel" class="form-control" id="executorPhone" placeholder="" maxlength="10" pattern="[6-9]\d{9}" inputmode="numeric">
+          <small id="executorPhoneError" style="color:var(--red);display:none;margin-top:5px;">Mobile number must be 10 digits</small>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-control" id="executorEmail" placeholder="executor@email.com">
+          <small id="executorEmailError" style="color:var(--red);display:none;margin-top:5px;">Please enter a valid email address</small>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea class="form-control" id="executorAddress" placeholder="Full address of the executor" style="min-height:70px;"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><div class="card-title">Special Instructions</div></div>
+      <div class="form-group">
+        <textarea class="form-control" id="specialInstructions"
+          placeholder="Specific instructions for asset distribution, care of dependents, business succession, charity donations, etc."
+          style="min-height:130px;"></textarea>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><div class="card-title">Funeral Arrangements</div></div>
+      <div class="form-group">
+        <textarea class="form-control" id="funeralWishes"
+          placeholder="Your wishes for funeral, burial/cremation, religious ceremonies, etc."
+          style="min-height:90px;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;font-size:14px;margin-bottom:14px;">Will Status</div>
+      <div id="statusDisplay" style="text-align:center;padding:18px;">
+        <div style="font-size:36px;margin-bottom:10px;">📜</div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:4px;color:var(--text-secondary);">Not Created</div>
+        <div style="font-size:12px;color:var(--text-muted);">Fill in the details and save your will</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn btn-outline" style="flex:1;justify-content:center;" onclick="saveWill('draft')" id="draftBtn2">
+          💾 Save as Draft
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal modal-xl" style="max-height:90vh;overflow-y:auto;">
+    <div class="modal-header">
+      <div class="modal-title">📜 Will Preview</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary btn-sm" onclick="printWill()">🖨 Print</button>
+        <button class="modal-close" onclick="closePreview()">✕</button>
+      </div>
+    </div>
+    <div id="willPreviewContent" style="padding:10px 0;"></div>
+  </div>
+</div>
+
+<!-- Download Approved Will Modal -->
+<div class="modal-overlay" id="downloadModal">
+  <div class="modal modal-xl" style="max-height:90vh;overflow-y:auto;">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">✓ Official Approved Will</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Official snapshot saved at time of approval</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary btn-sm" onclick="printDownloadedWill()">🖨 Print</button>
+        <button class="modal-close" onclick="closeDownloadModal()">✕</button>
+      </div>
+    </div>
+    <div id="downloadWillContent" style="padding:10px 0;"></div>
+  </div>
+</div>
+
+<!-- Submit Confirm Modal -->
+<div class="modal-overlay" id="submitConfirmModal">
+  <div class="modal" style="max-width:430px;">
+    <div class="modal-header">
+      <div class="modal-title">Submit Will for Review?</div>
+      <button class="modal-close" onclick="closeSubmitModal()">✕</button>
+    </div>
+    <div style="background:var(--amber-dim);border:1px solid rgba(245,158,11,0.3);border-radius:8px;padding:13px 15px;margin-bottom:16px;">
+      <div style="font-size:13px;color:#fbbf24;font-weight:600;margin-bottom:4px;">⚠ Please confirm before submitting</div>
+      <div style="font-size:12px;color:#fde68a;line-height:1.6;">
+        Your will will be submitted for admin review. You can still edit and save changes as draft even while pending review.
+      </div>
+    </div>
+    <div id="submitChecklist"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmSubmit()" id="confirmSubmitBtn">Yes, Submit for Review</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Will Confirm Modal -->
+<div class="modal-overlay" id="deleteConfirmModal">
+  <div class="modal" style="max-width:430px;">
+    <div class="modal-header">
+      <div class="modal-title" id="deleteModalTitle">Delete Approved Will?</div>
+      <button class="modal-close" onclick="closeDeleteModal()">✕</button>
+    </div>
+    <div id="deleteModalWarning" style="background:var(--red-dim);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:13px 15px;margin-bottom:16px;">
+      <div style="font-size:13px;color:#f87171;font-weight:600;margin-bottom:4px;">⚠ This action cannot be undone</div>
+      <div style="font-size:12px;color:#fca5a5;line-height:1.6;" id="deleteModalText">
+        You are about to delete your officially approved will. This will remove all the approved will data, but you can create a new will anytime. Are you sure you want to proceed?
+      </div>
+    </div>
+    <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px 13px;margin-bottom:16px;">
+      <div style="font-size:12px;color:var(--text-secondary);font-weight:600;">💡 Before you delete:</div>
+      <ul style="font-size:12px;color:var(--text-muted);margin:6px 0 0 16px;padding:0;">
+        <li id="deleteModalHint1">Download a copy of your approved will for your records</li>
+        <li>You can create a new will whenever you're ready</li>
+      </ul>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeDeleteModal()">Keep My Will</button>
+      <button class="btn" style="background:#dc2626;color:white;border:none;" onclick="confirmDelete()" id="confirmDeleteBtn">Yes, Delete & Rewrite</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentApprovalStatus = null;
+
+// Validate executor phone number
+function validateExecutorPhone(phone) {
+  if (!phone) return true; // Optional field
+  const cleaned = phone.replace(/\D/g, '');
+  return /^[6-9]\d{9}$/.test(cleaned);
+}
+
+// Validate executor email
+function validateExecutorEmail(email) {
+  if (!email) return true; // Optional field
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+function updateExecutorPhoneValidation() {
+  const phoneInput = document.getElementById('executorPhone');
+  const errorMsg = document.getElementById('executorPhoneError');
+  const phone = phoneInput.value.trim();
+  
+  if (phone && !validateExecutorPhone(phone)) {
+    phoneInput.style.borderColor = 'var(--red)';
+    errorMsg.style.display = 'block';
+    return false;
+  } else {
+    phoneInput.style.borderColor = '';
+    errorMsg.style.display = 'none';
+    return true;
+  }
+}
+
+function updateExecutorEmailValidation() {
+  const emailInput = document.getElementById('executorEmail');
+  const errorMsg = document.getElementById('executorEmailError');
+  const email = emailInput.value.trim();
+  
+  if (email && !validateExecutorEmail(email)) {
+    emailInput.style.borderColor = 'var(--red)';
+    errorMsg.style.display = 'block';
+    return false;
+  } else {
+    emailInput.style.borderColor = '';
+    errorMsg.style.display = 'none';
+    return true;
+  }
+}
+
+// Add real-time validation to executor phone and email fields
+document.addEventListener('DOMContentLoaded', function() {
+  const phoneInput = document.getElementById('executorPhone');
+  if (phoneInput) {
+    phoneInput.addEventListener('input', function() {
+      // Remove non-digit characters
+      let value = this.value.replace(/\D/g, '');
+      
+      // If first digit exists and is not 6-9, remove it
+      if (value.length > 0 && !/^[6-9]/.test(value)) {
+        value = value.substring(1);
+      }
+      
+      // Limit to 10 digits
+      value = value.slice(0, 10);
+      
+      this.value = value;
+    });
+    phoneInput.addEventListener('blur', updateExecutorPhoneValidation);
+  }
+  
+  const emailInput = document.getElementById('executorEmail');
+  if (emailInput) {
+    emailInput.addEventListener('blur', updateExecutorEmailValidation);
+    emailInput.addEventListener('change', updateExecutorEmailValidation);
+  }
+});
+
+async function loadWill() {
+  try {
+    const will = await api('/api/will');
+    if (will) {
+      debugUI(will);
+      document.getElementById('willTitle').value           = will.title || '';
+      document.getElementById('personalMessage').value     = will.personal_message || '';
+      document.getElementById('executorName').value        = will.executor_name || '';
+      document.getElementById('executorPhone').value       = will.executor_phone || '';
+      document.getElementById('executorEmail').value       = will.executor_email || '';
+      document.getElementById('executorAddress').value     = will.executor_address || '';
+      document.getElementById('specialInstructions').value = will.special_instructions || '';
+      document.getElementById('funeralWishes').value       = will.funeral_wishes || '';
+      currentApprovalStatus = will.approval_status;
+      updateUI(will);
+      // Do NOT enable fields here - let updateUI control the lock state
+    }
+  } catch(err) {
+    console.error('Error loading will:', err);
+  }
+}
+
+function enableFormFields() {
+  // Force enable all form fields
+  ['willTitle','personalMessage','executorName','executorPhone','executorEmail','executorAddress','specialInstructions','funeralWishes'].forEach(id => {
+    const f = document.getElementById(id);
+    if (f) {
+      f.disabled = false;
+      f.style.opacity = '1';
+      f.style.pointerEvents = 'auto';
+      f.style.cursor = 'text';
+    }
+  });
+}
+
+function debugUI(will) {
+  console.log('Will Data:', will);
+  console.log('Approval Status:', will.approval_status);
+  console.log('Will Status:', will.status);
+}
+
+function updateUI(will) {
+  const status   = will.status;
+  const approval = will.approval_status;
+
+  // Hide all banners
+  ['approvedBanner','rejectedBanner','pendingBanner','submittedBanner'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+
+  // Status card
+  const el = document.getElementById('statusDisplay');
+  const map = {
+    draft:     { icon:'✏', color:'var(--blue)',  label:'Draft',     desc:'Last saved: ' + will.updated_at },
+    finalized: { icon:'📤', color:'#d97706',      label:'Submitted', desc:'Submitted: ' + will.submitted_at }
+  };
+  const s = map[status];
+  if (s) {
+    el.innerHTML = `<div style="font-size:32px;color:${s.color};margin-bottom:8px;">${s.icon}</div>
+      <div style="font-size:14px;font-weight:700;margin-bottom:3px;color:${s.color};">${s.label}</div>
+      <div style="font-size:12px;color:var(--text-muted);">${s.desc}</div>`;
+  }
+
+  // Lock fields when approved OR when submitted (finalized)
+  const locked = (approval === 'approved' || status === 'finalized');
+  ['willTitle','personalMessage','executorName','executorPhone','executorEmail','executorAddress','specialInstructions','funeralWishes'].forEach(id => {
+    const f = document.getElementById(id);
+    if (f) {
+      f.disabled = locked;
+      f.readOnly = locked;
+      if (locked) {
+        f.style.background = 'rgba(255,255,255,0.03)';
+        f.style.cursor = 'not-allowed';
+        f.style.opacity = '0.6';
+      } else {
+        f.style.background = '';
+        f.style.cursor = 'text';
+        f.style.opacity = '1';
+      }
+    }
+  });
+  document.getElementById('editLockBadge').style.display = locked ? 'inline-flex' : 'none';
+
+  const finalizeBtn = document.getElementById('finalizeBtn');
+  const draftBtn    = document.getElementById('draftBtn');
+  const draftBtn2   = document.getElementById('draftBtn2');
+  
+  // Always show preview button
+  document.getElementById('previewBtn').style.display = 'inline-flex';
+
+  if (approval === 'approved') {
+    const b = document.getElementById('approvedBanner');
+    b.style.display = 'flex';
+    document.getElementById('approvedDate').textContent = 'Approved on: ' + (will.reviewed_at || '');
+    finalizeBtn.style.display = 'none';
+    draftBtn.style.display    = 'none';
+    draftBtn2.style.display   = 'none';
+
+  } else if (approval === 'rejected') {
+    const b = document.getElementById('rejectedBanner');
+    b.style.display = 'flex';
+    document.getElementById('rejectedRemarks').textContent = 'Reason: ' + (will.admin_remarks || 'Please review and update your will.');
+    finalizeBtn.style.display = 'inline-flex';
+    draftBtn.style.display    = 'inline-flex';
+    draftBtn2.style.display   = 'inline-flex';
+
+  } else if (approval === 'pending') {
+    document.getElementById('pendingBanner').style.display = 'flex';
+    // Will is submitted (finalized) - disable editing
+    finalizeBtn.style.display = 'none';
+    draftBtn.style.display    = 'none';
+    draftBtn2.style.display   = 'none';
+
+  } else if (status === 'finalized') {
+    // Will is finalized (submitted) but pending - show submitted banner
+    const b = document.getElementById('submittedBanner');
+    b.style.display = 'flex';
+    // Hide all edit buttons - read-only
+    finalizeBtn.style.display = 'none';
+    draftBtn.style.display    = 'none';
+    draftBtn2.style.display   = 'none';
+
+  } else {
+    // draft or not created
+    finalizeBtn.style.display = 'inline-flex';
+    draftBtn.style.display    = 'inline-flex';
+    draftBtn2.style.display   = 'inline-flex';
+  }
+  
+    // Disable all fields if approved or finalized/submitted
+  if (approval === 'approved' || status === 'finalized') {
+    ['willTitle','personalMessage','executorName','executorPhone','executorEmail','executorAddress','specialInstructions','funeralWishes'].forEach(id => {
+      const f = document.getElementById(id);
+      if (f) { 
+        f.disabled = true;
+        f.readOnly = true;
+        f.style.background = 'rgba(255,255,255,0.03)';
+        f.style.opacity = '0.6';
+        f.style.cursor = 'not-allowed';
+      }
+    });
+  }
+}
+
+function getPayload(status) {
+  return {
+    title:                document.getElementById('willTitle').value.trim() || 'My Last Will and Testament',
+    personal_message:     document.getElementById('personalMessage').value,
+    executor_name:        document.getElementById('executorName').value,
+    executor_phone:       document.getElementById('executorPhone').value,
+    executor_email:       document.getElementById('executorEmail').value,
+    executor_address:     document.getElementById('executorAddress').value,
+    special_instructions: document.getElementById('specialInstructions').value,
+    funeral_wishes:       document.getElementById('funeralWishes').value,
+    status
+  };
+}
+
+async function saveWill(status) {
+  if (currentApprovalStatus === 'approved') { showToast('Will is approved and cannot be edited. Delete and rewrite to make changes.', 'error'); return; }
+  // Check if will is finalized (submitted) - read-only after submission
+  const will = await api('/api/will').catch(() => null);
+  if (will && will.status === 'finalized') { 
+    showToast('Will is submitted and read-only. Delete and rewrite to make changes.', 'error'); 
+    return; 
+  }
+  
+  // Validate executor phone number
+  const phone = document.getElementById('executorPhone').value.trim();
+  if (phone && !validateExecutorPhone(phone)) {
+    showToast('Invalid executor mobile number. Must be 10 digits and start with 6, 7, 8, or 9.', 'error');
+    updateExecutorPhoneValidation();
+    return;
+  }
+  
+  // Validate executor email
+  const email = document.getElementById('executorEmail').value.trim();
+  if (email && !validateExecutorEmail(email)) {
+    showToast('Please enter a valid email address.', 'error');
+    updateExecutorEmailValidation();
+    return;
+  }
+  
+  const btn = document.getElementById(status === 'finalized' ? 'finalizeBtn' : 'draftBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/api/will', 'POST', getPayload(status));
+    showToast(res.message || 'Saved!', 'success');
+    const will = await api('/api/will');
+    if (will) { 
+      currentApprovalStatus = will.approval_status; 
+      updateUI(will);
+    }
+  } catch(err) { showToast(err.message || 'Failed to save', 'error'); }
+  setLoading(btn, false);
+}
+
+async function submitWill() {
+  if (currentApprovalStatus === 'approved') { showToast('Will is already approved!', 'info'); return; }
+  if (currentApprovalStatus === 'pending')  { showToast('Will is already under review.', 'info'); return; }
+  
+  // Validate executor phone number
+  const phone = document.getElementById('executorPhone').value.trim();
+  if (phone && !validateExecutorPhone(phone)) {
+    showToast('Invalid executor mobile number. Must be 10 digits and start with 6, 7, 8, or 9.', 'error');
+    updateExecutorPhoneValidation();
+    return;
+  }
+  
+  // Validate executor email
+  const email = document.getElementById('executorEmail').value.trim();
+  if (email && !validateExecutorEmail(email)) {
+    showToast('Please enter a valid email address.', 'error');
+    updateExecutorEmailValidation();
+    return;
+  }
+  
+  // Save silently first
+  try { await api('/api/will', 'POST', getPayload('draft')); } catch(e) {}
+  // Build checklist
+  try {
+    const stats = await api('/api/dashboard-stats');
+    const items = [
+      { ok: stats.total_assets   > 0, label: 'Assets registered: ' + stats.total_assets },
+      { ok: stats.total_nominees > 0, label: 'Nominees registered: ' + stats.total_nominees },
+      { ok: !!document.getElementById('willTitle').value.trim(),     label: 'Will title filled in' },
+      { ok: !!document.getElementById('executorName').value.trim(),  label: 'Executor name provided' },
+      { ok: !!document.getElementById('executorPhone').value.trim(), label: 'Executor contact provided' },
+    ];
+    document.getElementById('submitChecklist').innerHTML = items.map(item =>
+      `<div style="display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);">
+        <span style="color:${item.ok?'var(--green)':'var(--red)'};font-weight:700;font-size:16px;">${item.ok?'✓':'✗'}</span>
+        <span style="color:${item.ok?'var(--text-primary)':'var(--red)'};">${item.label}</span>
+      </div>`
+    ).join('') + '<div style="height:8px;"></div>';
+  } catch(e) { document.getElementById('submitChecklist').innerHTML = ''; }
+  document.getElementById('submitConfirmModal').classList.add('active');
+}
+
+async function confirmSubmit() {
+  // Validate executor phone number before final submission
+  const phone = document.getElementById('executorPhone').value.trim();
+  if (phone && !validateExecutorPhone(phone)) {
+    showToast('Invalid executor mobile number. Must be 10 digits and start with 6, 7, 8, or 9.', 'error');
+    updateExecutorPhoneValidation();
+    closeSubmitModal();
+    return;
+  }
+  
+  // Validate executor email before final submission
+  const email = document.getElementById('executorEmail').value.trim();
+  if (email && !validateExecutorEmail(email)) {
+    showToast('Please enter a valid email address.', 'error');
+    updateExecutorEmailValidation();
+    closeSubmitModal();
+    return;
+  }
+  
+  const btn = document.getElementById('confirmSubmitBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/api/will', 'POST', getPayload('finalized'));
+    showToast(res.message || 'Will submitted for review!', 'success');
+    closeSubmitModal();
+    const will = await api('/api/will');
+    if (will) { currentApprovalStatus = will.approval_status; updateUI(will); }
+  } catch(err) { showToast(err.message || 'Failed to submit', 'error'); }
+  setLoading(btn, false);
+}
+
+function closeSubmitModal() { document.getElementById('submitConfirmModal').classList.remove('active'); }
+
+function openDeleteModal() {
+  // Determine if will is approved or just submitted
+  const isApproved = currentApprovalStatus === 'approved';
+  const titleEl = document.getElementById('deleteModalTitle');
+  const textEl = document.getElementById('deleteModalText');
+  const hintEl = document.getElementById('deleteModalHint1');
+  
+  if (isApproved) {
+    titleEl.textContent = 'Delete Approved Will?';
+    textEl.innerHTML = 'You are about to delete your officially approved will. This will remove all the approved will data, but you can create a new will anytime. Are you sure you want to proceed?';
+    hintEl.textContent = 'Download a copy of your approved will for your records';
+  } else {
+    titleEl.textContent = 'Delete Submitted Will?';
+    textEl.innerHTML = 'You are about to delete your submitted will. This will allow you to create and submit a new will. Changes made to the new will will require resubmission. Are you sure you want to proceed?';
+    hintEl.textContent = 'You can create a new will with different details';
+  }
+  
+  document.getElementById('deleteConfirmModal').classList.add('active');
+}
+
+function closeDeleteModal() { document.getElementById('deleteConfirmModal').classList.remove('active'); }
+
+async function confirmDelete() {
+  const btn = document.getElementById('confirmDeleteBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/api/will/delete', 'POST', {});
+    showToast(res.message || 'Will deleted successfully!', 'success');
+    closeDeleteModal();
+    // Reload the page to show fresh state
+    setTimeout(() => {
+      window.location.reload();
+    }, 1500);
+  } catch(err) { showToast(err.message || 'Failed to delete will', 'error'); }
+  setLoading(btn, false);
+}
+
+async function previewWill() {
+  const btn = document.getElementById('previewBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/will/preview');
+    document.getElementById('willPreviewContent').innerHTML = buildWillHTML(data, false);
+    document.getElementById('previewModal').classList.add('active');
+  } catch(err) { showToast('Failed to load preview', 'error'); }
+  setLoading(btn, false);
+}
+
+function closePreview() { document.getElementById('previewModal').classList.remove('active'); }
+function printWill() { openPrintWindow(document.getElementById('willPreviewContent').innerHTML); }
+
+async function downloadApprovedWill() {
+  const btn = document.getElementById('downloadBtn');
+  setLoading(btn, true);
+  try {
+    const snap = await api('/api/will/document');
+    const data = {
+      user:  { name: snap.testator.name || snap.testator.full_name, address: snap.testator.address },
+      will:  {
+        title: snap.will_title, personal_message: snap.personal_message,
+        executor_name: snap.executor_name, executor_phone: snap.executor_phone,
+        executor_email: snap.executor_email, executor_address: snap.executor_address,
+        executor_contact: snap.executor_contact,
+        special_instructions: snap.special_instructions, funeral_wishes: snap.funeral_wishes,
+        date: snap.approved_at
+      },
+      assets: (snap.assets||[]).map(a => ({
+        name: a.asset_name, type: a.asset_type, value: parseFloat(a.estimated_value||0),
+        nominees: (a.allocations||[]).map(al => ({
+          name: al.nominee_name, relationship: al.relationship, percentage: parseFloat(al.percentage)
+        }))
+      })),
+      nominees: (snap.nominees||[]).map(n => ({
+        name: n.full_name, relationship: n.relationship, email: n.email, phone: n.phone
+      })),
+      approved_at:   snap.approved_at,
+      admin_remarks: snap.admin_remarks
+    };
+    document.getElementById('downloadWillContent').innerHTML = buildWillHTML(data, true);
+    document.getElementById('downloadModal').classList.add('active');
+  } catch(err) { showToast(err.message || 'No approved will found', 'error'); }
+  setLoading(btn, false);
+}
+
+function closeDownloadModal() { document.getElementById('downloadModal').classList.remove('active'); }
+function printDownloadedWill() { openPrintWindow(document.getElementById('downloadWillContent').innerHTML); }
+
+function buildWillHTML(data, isApproved) {
+  const assetRows = (data.assets||[]).map(a => {
+    const noms = (a.nominees||[]).length > 0
+      ? a.nominees.map(n => `<strong>${n.name}</strong> (${n.relationship}) &mdash; ${n.percentage}%`).join('<br>')
+      : '<em>Not allocated</em>';
+    return `<tr>
+      <td><strong>${a.name}</strong> <div style="font-size:12px;color:#555;font-style:italic;">${a.type}</div></td>
+      <td>&#8377;${(parseFloat(a.value)||0).toLocaleString('en-IN')}</td>
+      <td>${noms}</td>
+    </tr>`;
+  }).join('');
+  
+  const nomRows = (data.nominees||[]).map(n =>
+    `<tr>
+      <td><strong>${n.name}</strong></td>
+      <td>${n.relationship}</td>
+      <td>${n.email||'&#8212;'}</td>
+      <td>${n.phone||'&#8212;'}</td>
+    </tr>`
+  ).join('');
+  
+  const userName = data.user ? (data.user.name || data.user.full_name || '') : '';
+  const userAddr = data.user ? (data.user.address || '') : '';
+  
+  const stamp = isApproved ? `
+    <div class="legal-approved-stamp">
+      <div class="stamp-icon">&#10003; OFFICIALLY APPROVED</div>
+      <div class="stamp-date">Approved on: ${data.approved_at}</div>
+      ${data.admin_remarks ? `<div class="stamp-remarks">Remarks: ${data.admin_remarks}</div>` : ''}
+    </div>` : '';
+    
+  let articleCounter = 1;
+  const getArticleNum = () => {
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    return roman[(articleCounter++) - 1];
+  };
+
+  return `
+  <style>
+    .legal-document { font-family: 'Times New Roman', Times, serif; color: #000; max-width: 800px; margin: 0 auto; padding: 50px 40px; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid #ddd; }
+    .legal-header { text-align: center; margin-bottom: 40px; border-bottom: 3px double #000; padding-bottom: 20px; }
+    .legal-header h1 { font-size: 26px; font-weight: bold; letter-spacing: 2px; margin: 0 0 12px 0; text-transform: uppercase; }
+    .legal-header h2 { font-size: 18px; font-weight: normal; margin: 5px 0; letter-spacing: 1px; }
+    .legal-meta { text-align: center; font-size: 13px; color: #444; margin-bottom: 35px; font-style: italic; }
+    .legal-approved-stamp { border: 2px solid #16a34a; border-radius: 6px; padding: 15px; margin-bottom: 30px; text-align: center; background: #f0fdf4; color: #16a34a; }
+    .stamp-icon { font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+    .stamp-date { font-size: 14px; margin-top: 5px; }
+    .stamp-remarks { font-size: 13px; margin-top: 5px; font-style: italic; }
+    .legal-section { margin-bottom: 35px; }
+    .legal-article-title { text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 1px; margin-bottom: 20px; text-transform: uppercase; }
+    .legal-paragraph { font-size: 15px; line-height: 1.8; text-align: justify; margin: 0 0 15px 0; text-indent: 40px; }
+    .legal-paragraph.no-indent { text-indent: 0; }
+    .legal-paragraph.first-letter::first-letter { font-size: 32px; font-weight: bold; line-height: 1; float: left; margin-right: 6px; padding-top: 4px; }
+    .legal-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+    .legal-table th, .legal-table td { border: 1px solid #000; padding: 12px; text-align: left; vertical-align: top; }
+    .legal-table th { background-color: #f5f5f5; font-weight: bold; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+    .legal-signatures { margin-top: 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 50px; }
+    .signature-block { page-break-inside: avoid; }
+    .signature-line { border-bottom: 1px solid #000; width: 100%; height: 50px; margin-bottom: 5px; }
+    .signature-name { font-weight: bold; font-size: 15px; text-transform: uppercase; margin: 0; }
+    .signature-title { font-size: 13px; color: #555; margin: 0; font-style: italic; }
+    .legal-witness-section { margin-top: 50px; padding-top: 30px; page-break-inside: avoid; position: relative; }
+    .legal-witness-section::before { content: ''; position: absolute; top: 0; left: 20%; right: 20%; height: 1px; background: #000; }
+    .legal-witness-statement { font-size: 15px; line-height: 1.8; margin-bottom: 40px; text-align: justify; text-indent: 40px; }
+    @media print { 
+      .legal-document { padding: 0; box-shadow: none; border: none; max-width: 100%; } 
+      .legal-table th { background-color: transparent; }
+    }
+  </style>
+  <div class="legal-document" id="printableLegalDoc">
+    ${stamp}
+    <div class="legal-header">
+      <h1>${(data.will && data.will.title) ? data.will.title.toUpperCase() : 'LAST WILL AND TESTAMENT'}</h1>
+      <h2>OF</h2>
+      <h2>${userName.toUpperCase()}</h2>
+    </div>
+    <div class="legal-meta">
+      Declared on ${(data.will && data.will.date) || new Date().toLocaleDateString('en-GB')} &nbsp;&middot;&nbsp; Prepared via DigiWill
+    </div>
+
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>DECLARATION</h3>
+      <p class="legal-paragraph first-letter no-indent">
+        I, <strong>${userName.toUpperCase()}</strong>${userAddr ? ', currently residing at ' + userAddr : ''}, being of sound mind, memory, and understanding, and not acting under duress, menace, fraud, or undue influence of any person whomsoever, do hereby make, publish, and declare this document to be my Last Will and Testament. I hereby voluntarily revoke any and all prior wills, codicils, and testamentary dispositions heretofore made by me.
+      </p>
+    </div>
+
+    ${data.will && data.will.personal_message ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>PERSONAL DECLARATION</h3>
+      <p class="legal-paragraph" style="font-style: italic; text-align: center; font-size: 16px;">
+        "${data.will.personal_message}"
+      </p>
+    </div>` : ''}
+
+    ${(data.nominees||[]).length > 0 ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>IDENTIFICATION OF NOMINEES</h3>
+      <p class="legal-paragraph">
+        I declare that the following individuals are hereby recognized as nominees under this Will. They shall be the beneficiaries of my estate as directed in the subsequent articles.
+      </p>
+      <table class="legal-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Relationship</th>
+            <th>Email</th>
+            <th>Contact</th>
+          </tr>
+        </thead>
+        <tbody>${nomRows}</tbody>
+      </table>
+    </div>` : ''}
+
+    ${(data.assets||[]).length > 0 ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>DISPOSITION OF ASSETS</h3>
+      <p class="legal-paragraph">
+        I direct that my assets be distributed to the beneficiaries in the manner specified below. Any asset not explicitly allocated herein, or any portion of my estate remaining after the distributions described below, shall become part of my residuary estate.
+      </p>
+      <table class="legal-table">
+        <thead>
+          <tr>
+            <th>Asset Description</th>
+            <th>Estimated Value</th>
+            <th>Beneficiaries & Allocation</th>
+          </tr>
+        </thead>
+        <tbody>${assetRows}</tbody>
+      </table>
+    </div>` : ''}
+
+    ${data.will && data.will.executor_name ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>APPOINTMENT OF EXECUTOR</h3>
+      <p class="legal-paragraph">
+        I hereby nominate, constitute, and appoint <strong>${data.will.executor_name.toUpperCase()}</strong> to serve as the Executor of this my Last Will and Testament. 
+      </p>
+      <div style="margin-left: 40px; font-size: 15px; line-height: 1.8; margin-bottom: 15px;">
+        ${data.will.executor_phone ? `<div><strong>Contact Number:</strong> ${data.will.executor_phone}</div>` : ''}
+        ${data.will.executor_email ? `<div><strong>Email Address:</strong> ${data.will.executor_email}</div>` : ''}
+        ${data.will.executor_address ? `<div><strong>Physical Address:</strong> ${data.will.executor_address}</div>` : ''}
+      </div>
+      <p class="legal-paragraph">
+        I grant my Executor full power and authority to administer my estate, including but not limited to the power to sell, lease, or otherwise dispose of any property, real or personal, as may be necessary to fulfill the provisions of this Will, without the necessity of obtaining court approval where permitted by law.
+      </p>
+    </div>` : ''}
+
+    ${data.will && data.will.special_instructions ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>SPECIAL INSTRUCTIONS</h3>
+      <p class="legal-paragraph no-indent" style="padding-left: 40px;">${data.will.special_instructions.replace(/\n/g, '<br>')}</p>
+    </div>` : ''}
+
+    ${data.will && data.will.funeral_wishes ? `
+    <div class="legal-section">
+      <h3 class="legal-article-title">ARTICLE ${getArticleNum()}<br>FUNERAL & FINAL ARRANGEMENTS</h3>
+      <p class="legal-paragraph no-indent" style="padding-left: 40px;">${data.will.funeral_wishes.replace(/\n/g, '<br>')}</p>
+    </div>` : ''}
+
+    <div class="legal-section" style="margin-top: 50px;">
+      <p class="legal-paragraph">
+        IN WITNESS WHEREOF, I, <strong>${userName.toUpperCase()}</strong>, the Testator, have hereunto set my hand to this my Last Will and Testament, this _____ day of ________________, 20____.
+      </p>
+      <div class="legal-signatures" style="grid-template-columns: 1fr;">
+        <div class="signature-block" style="width: 350px; margin-left: 40px;">
+          <div class="signature-line"></div>
+          <p class="signature-name">${userName.toUpperCase()}</p>
+          <p class="signature-title">Testator</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="legal-witness-section">
+      <p class="legal-witness-statement">
+        The foregoing instrument was signed, published, and declared by <strong>${userName.toUpperCase()}</strong>, the above-named Testator, to be their Last Will and Testament in our presence, and we, at their request, and in their presence, and in the presence of each other, have hereunto subscribed our names as witnesses on the date above written.
+      </p>
+      <div class="legal-signatures">
+        <div class="signature-block">
+          <div class="signature-line"></div>
+          <p class="signature-name">Witness 1</p>
+          <p class="signature-title">Signature & Date</p>
+          <div class="signature-line" style="margin-top: 30px;"></div>
+          <p class="signature-title">Printed Name & Address</p>
+        </div>
+        <div class="signature-block">
+          <div class="signature-line"></div>
+          <p class="signature-name">Witness 2</p>
+          <p class="signature-title">Signature & Date</p>
+          <div class="signature-line" style="margin-top: 30px;"></div>
+          <p class="signature-title">Printed Name & Address</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="legal-witness-section" style="border-top: 2px dashed #ccc; margin-top: 50px;">
+      <h3 class="legal-article-title" style="text-align: left; border-bottom: none; margin-bottom: 20px;">LEGAL ACKNOWLEDGMENT & NOTARIZATION</h3>
+      <p class="legal-paragraph no-indent">
+        State of ________________________ <br>
+        County of ______________________
+      </p>
+      <p class="legal-paragraph no-indent">
+        On this _____ day of ________________, 20____, before me, the undersigned Notary Public / Legal Officer, personally appeared <strong>${userName.toUpperCase()}</strong>, known to me (or satisfactorily proven) to be the person whose name is subscribed to the within instrument, and acknowledged that they executed the same for the purposes therein contained.
+      </p>
+      <div class="legal-signatures">
+        <div class="signature-block">
+          <div class="signature-line"></div>
+          <p class="signature-name">Notary Public / Authorized Officer</p>
+          <p class="signature-title">Signature & Official Seal</p>
+          <div class="signature-line" style="margin-top: 30px;"></div>
+          <p class="signature-title">My Commission/License Expires</p>
+        </div>
+        <div class="signature-block">
+          <div class="signature-line"></div>
+          <p class="signature-name">Reviewing Attorney / Legal Counsel</p>
+          <p class="signature-title">Signature & Date</p>
+          <div class="signature-line" style="margin-top: 30px;"></div>
+          <p class="signature-title">Bar Number / Registration Number</p>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function openPrintWindow(content) {
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>DigiWill — Last Will and Testament</title>
+  <style>
+    body { font-family: 'Times New Roman', Times, serif; background: #e5e7eb; margin: 0; padding: 40px 20px; }
+    /* The inline styles from buildWillHTML will handle the layout */
+    @media print {
+      body { padding: 0; background: #fff; }
+      @page { margin: 2cm; }
+    }
+  </style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 800);
+}
+
+['previewModal','downloadModal','submitConfirmModal','deleteConfirmModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === document.getElementById(id))
+      document.getElementById(id).classList.remove('active');
+  });
+});
+
+loadWill();
+</script>
+{% endblock %}

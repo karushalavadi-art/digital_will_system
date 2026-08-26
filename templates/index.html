@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block public_content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DigiWill — Digital Will & Asset Nominee System</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+<style>
+body { background:#f5f6fa; }
+.landing-nav {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 48px; background:#fff;
+  border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:50;
+  box-shadow:var(--shadow-sm);
+}
+.hero {
+  min-height: calc(100vh - 65px);
+  display:flex; align-items:center; justify-content:center;
+  text-align:center; padding:60px 20px;
+  background:
+    linear-gradient(160deg, rgba(10,20,60,0.72) 0%, rgba(30,42,74,0.65) 50%, rgba(10,20,60,0.78) 100%),
+    url("{{ url_for('static', filename='images/image.png') }}") center center / cover no-repeat;
+  position: relative;
+}
+.hero-content { max-width:680px; position:relative; z-index:1; }
+.hero h1 {
+  font-family:var(--font-display);
+  font-size:clamp(38px, 5.5vw, 66px);
+  font-weight:900; line-height:1.1;
+  color:#ffffff; margin-bottom:18px;
+  text-shadow: 0 2px 16px rgba(0,0,0,0.4);
+}
+.hero h1 span { color:#7db3ff; }
+.hero p {
+  font-size:16px; color:rgba(255,255,255,0.85);
+  line-height:1.75; margin-bottom:32px;
+  max-width:480px; margin-left:auto; margin-right:auto;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.35);
+}
+.hero-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.hero-btn-primary {
+  background:var(--blue); color:#fff;
+  padding:13px 30px; border-radius:9px;
+  font-weight:700; font-size:14px;
+  text-decoration:none; border:none; cursor:pointer;
+  transition:all 0.2s; display:inline-flex; align-items:center; gap:7px;
+  box-shadow: 0 4px 20px rgba(37,99,235,0.45);
+}
+.hero-btn-primary:hover { background:var(--blue-light); transform:translateY(-2px); box-shadow:0 6px 24px rgba(37,99,235,0.55); }
+.hero-btn-secondary {
+  background:rgba(255,255,255,0.15); color:#fff;
+  padding:13px 30px; border-radius:9px;
+  font-weight:600; font-size:14px;
+  text-decoration:none; border:1px solid rgba(255,255,255,0.45);
+  backdrop-filter: blur(6px);
+  transition:all 0.2s; display:inline-flex; align-items:center; gap:7px;
+}
+.hero-btn-secondary:hover { background:rgba(255,255,255,0.28); border-color:#fff; }
+
+.features { padding:72px 48px; max-width:1100px; margin:0 auto; }
+.features-header { text-align:center; margin-bottom:48px; }
+.features-header h2 { font-family:var(--font-display); font-size:34px; font-weight:700; margin-bottom:10px; color:var(--text-primary); }
+.features-header p  { color:var(--text-muted); font-size:15px; }
+.features-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; }
+.feature-card {
+  background:#fff; border:1px solid var(--border);
+  border-radius:12px; padding:24px;
+  box-shadow:var(--shadow-sm); transition:all 0.2s;
+}
+.feature-card:hover { box-shadow:var(--shadow); transform:translateY(-2px); border-color:rgba(37,99,235,0.3); }
+.feature-icon { font-size:30px; margin-bottom:14px; }
+.feature-title { font-size:16px; font-weight:700; color:var(--text-primary); margin-bottom:8px; }
+.feature-desc  { color:var(--text-muted); font-size:13px; line-height:1.65; }
+
+.cta-section {
+  background:#1e2a4a; padding:60px 40px; text-align:center;
+}
+.cta-section h2 { font-family:var(--font-display); font-size:30px; font-weight:700; color:#fff; margin-bottom:10px; }
+.cta-section p  { color:rgba(255,255,255,0.6); font-size:15px; margin-bottom:26px; }
+
+footer { text-align:center; padding:24px; background:#fff; border-top:1px solid var(--border); }
+footer p { font-size:13px; color:var(--text-muted); }
+footer strong { color:var(--blue); }
+</style>
+<script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+<div>
+  <nav class="landing-nav">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:32px;height:32px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;">⚖</div>
+      <span style="font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--text-primary);">DigiWill</span>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="/login" class="btn btn-outline btn-sm">Sign In</a>
+      <a href="/register" class="btn btn-primary btn-sm">Get Started</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>Your Legacy,<br><span>Secured Forever</span></h1>
+      <p>A comprehensive digital platform to manage your will, assign nominees to your assets, and ensure your loved ones receive what's rightfully theirs.</p>
+      <div class="hero-actions">
+        <a href="/register" class="hero-btn-primary">Create Your Will →</a>
+        <a href="/login" class="hero-btn-secondary">Sign In</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="features-header">
+      <h2>Everything You Need</h2>
+      <p>A complete system for managing your digital estate and legacy</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">💼</div>
+        <div class="feature-title">Asset Management</div>
+        <div class="feature-desc">Register all your assets — bank accounts, property, investments, cryptocurrency, vehicles, and more.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">👥</div>
+        <div class="feature-title">Nominee Registry</div>
+        <div class="feature-desc">Add family members as nominees with complete identification details stored securely.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Asset Allocation</div>
+        <div class="feature-desc">Allocate each asset to nominees with precise percentage-based distribution control.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📜</div>
+        <div class="feature-title">Digital Will</div>
+        <div class="feature-desc">Write your last will and testament with personal messages, executor details, and special instructions.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🛡</div>
+        <div class="feature-title">Admin Approval</div>
+        <div class="feature-desc">Wills are reviewed and approved by an administrator for official validity and authenticity.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📧</div>
+        <div class="feature-title">Email Notifications</div>
+        <div class="feature-desc">Get notified by email when your will is approved or returned for revision by the admin.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-section">
+    <h2>Start Planning Your Legacy Today</h2>
+    <p>Secure your family's future with DigiWill — simple, safe, and reliable.</p>
+    <a href="/register" class="hero-btn-primary" style="display:inline-flex;">Create Free Account →</a>
+  </section>
+
+  <footer>
+    <p>© 2024 <strong>DigiWill</strong> — Digital Will & Asset Nominee System · BCA Final Year Project</p>
+  </footer>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+</body>
+</html>
+{% endblock %}

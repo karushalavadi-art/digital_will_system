@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block public_content %}
+<style>
+.public-page {
+  background:
+    linear-gradient(160deg, rgba(10,20,60,0.72) 0%, rgba(30,42,74,0.65) 50%, rgba(10,20,60,0.78) 100%),
+    url("{{ url_for('static', filename='images/image.png') }}") center center / cover no-repeat !important;
+}
+</style>
+<div class="public-page">
+  <div class="auth-container">
+    <div class="auth-card" id="authCard">
+
+      <div class="auth-brand">
+        <div class="auth-brand-icon" id="brandIcon" style="color:var(--blue);">⚖</div>
+        <div class="auth-brand-name" id="brandName">DigiWill</div>
+        <div class="auth-brand-tagline">Digital Will & Asset Nominee System</div>
+      </div>
+
+      <!-- Tabs -->
+      <div style="display:flex;background:var(--bg-primary);border:1px solid var(--border);border-radius:9px;padding:4px;margin-bottom:22px;gap:4px;">
+        <button id="tabUser" onclick="switchTab('user')"
+          style="flex:1;padding:8px;border-radius:6px;border:none;font-family:var(--font-body);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s;background:var(--blue);color:#fff;box-shadow:var(--shadow-sm);">
+          👤 User Login
+        </button>
+        <button id="tabAdmin" onclick="switchTab('admin')"
+          style="flex:1;padding:8px;border-radius:6px;border:none;font-family:var(--font-body);font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;background:transparent;color:var(--text-muted);">
+          🛡 Admin Login
+        </button>
+      </div>
+
+      <!-- User Panel -->
+      <div id="userPanel">
+        <div class="auth-title">Welcome Back</div>
+        <div class="auth-subtitle">Sign in to manage your digital estate</div>
+        <form id="loginForm">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-control" id="email" placeholder="your@email.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <div style="position:relative;">
+              <input type="password" class="form-control" id="password" placeholder="Your password" required>
+              <button type="button" class="password-toggle" onclick="togglePasswordVisibility('password', this)" style="cursor:pointer;">👁</button>
+            </div>
+            <div style="text-align:right;margin-top:6px;">
+              <a href="/forgot-password" style="font-size:12px;color:var(--blue);text-decoration:none;font-weight:500;">Forgot Password?</a>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;" id="loginBtn">
+            Sign In →
+          </button>
+        </form>
+        <div class="divider">or</div>
+        <div class="auth-footer">Don't have an account? <a href="/register">Create one free →</a></div>
+      </div>
+
+      <!-- Admin Panel -->
+      <div id="adminPanel" style="display:none;">
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;margin-bottom:18px;display:flex;align-items:center;gap:9px;">
+          <span style="color:var(--red);">⚠</span>
+          <span style="font-size:12px;color:#b91c1c;">Restricted access. Authorized administrators only.</span>
+        </div>
+        <div class="auth-title" style="color:var(--red);">Admin Sign In</div>
+        <div class="auth-subtitle">Access the DigiWill admin dashboard</div>
+        <form id="adminLoginForm">
+          <div class="form-group">
+            <label class="form-label">Admin Username</label>
+            <input type="text" class="form-control" id="adminUsername" placeholder="Enter admin username"
+              style="border-color:#fca5a5;" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" class="form-control" id="adminPassword" placeholder="Enter password"
+              style="border-color:#fca5a5;" required>
+          </div>
+          <button type="submit" class="btn" id="adminLoginBtn"
+            style="width:100%;justify-content:center;background:var(--red);color:#fff;border-color:var(--red);">
+            🛡 Sign In as Admin
+          </button>
+        </form>
+        <!--<div style="margin-top:16px;padding:11px 14px;background:var(--bg-primary);border-radius:8px;border:1px solid var(--border);text-align:center;">
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px;">Default Credentials</div>
+          <div style="font-size:12px;color:var(--text-secondary);">
+          <Username: <strong style="color:var(--blue);">admin</strong>
+            &nbsp;|&nbsp;
+            Password: <strong style="color:var(--blue);">admin123</strong>-->
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 24px;">
+        <a href="/" class="btn btn-outline" style="width: 100%; justify-content: center; font-weight: 600;">
+          ← Back to Home
+        </a>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+function switchTab(tab) {
+  const isAdmin = tab === 'admin';
+  document.getElementById('userPanel').style.display  = isAdmin ? 'none'  : 'block';
+  document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
+  const tUser  = document.getElementById('tabUser');
+  const tAdmin = document.getElementById('tabAdmin');
+  const card   = document.getElementById('authCard');
+  const icon   = document.getElementById('brandIcon');
+  const name   = document.getElementById('brandName');
+  if (isAdmin) {
+    tAdmin.style.cssText += 'background:var(--red);color:#fff;box-shadow:var(--shadow-sm);';
+    tUser.style.cssText  += 'background:transparent;color:var(--text-muted);box-shadow:none;';
+    card.style.borderColor = '#fca5a5';
+    icon.style.color = 'var(--red)';
+    icon.textContent = '🛡';
+    name.style.color = 'var(--text-primary)';
+  } else {
+    tUser.style.cssText  += 'background:var(--blue);color:#fff;box-shadow:var(--shadow-sm);';
+    tAdmin.style.cssText += 'background:transparent;color:var(--text-muted);box-shadow:none;';
+    card.style.borderColor = 'var(--border)';
+    icon.style.color = 'var(--blue)';
+    icon.textContent = '⚖';
+    name.style.color = 'var(--text-primary)';
+  }
+}
+if (new URLSearchParams(location.search).get('tab') === 'admin') switchTab('admin');
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/login', 'POST', {
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value
+    });
+    if (res.success) {
+      showToast('Login successful!', 'success');
+      setTimeout(() => window.location.href = res.redirect, 700);
+    }
+  } catch (err) { showToast(err.message || 'Login failed', 'error'); setLoading(btn, false); }
+});
+
+document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('adminLoginBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/admin/login', 'POST', {
+      username: document.getElementById('adminUsername').value,
+      password: document.getElementById('adminPassword').value
+    });
+    if (res.success) {
+      showToast('Welcome, Admin!', 'success');
+      setTimeout(() => window.location.href = res.redirect, 700);
+    }
+  } catch (err) { showToast(err.message || 'Invalid credentials', 'error'); setLoading(btn, false); }
+});
+</script>
+{% endblock %}

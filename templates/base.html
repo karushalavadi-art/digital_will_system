@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}DigiWill — Digital Will & Asset Nominee System{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+{% block extra_css %}{% endblock %}
+<script>
+(function() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</head>
+<body>
+
+{% if session.user_id %}
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">⚖</div>
+    <span class="brand-name">DigiWill</span>
+  </div>
+  <div class="sidebar-user" onclick="window.location.href='/profile'">
+    <div class="user-avatar">{{ session.user_name[0].upper() }}</div>
+    <div class="user-info">
+      <span class="user-name">{{ session.user_name }}</span>
+      <span class="user-role">Will Holder</span>
+    </div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="/dashboard"    class="nav-link {% if request.path == '/dashboard'    %}active{% endif %}"><span class="nav-icon">📊</span><span>Dashboard</span></a></li>
+    <li><a href="/assets"       class="nav-link {% if request.path == '/assets'       %}active{% endif %}"><span class="nav-icon">💼</span><span>My Assets</span></a></li>
+    <li><a href="/nominees"     class="nav-link {% if request.path == '/nominees'     %}active{% endif %}"><span class="nav-icon">👥</span><span>Nominees</span></a></li>
+    <li><a href="/allocations"  class="nav-link {% if request.path == '/allocations'  %}active{% endif %}"><span class="nav-icon">📊</span><span>Allocations</span></a></li>
+    <li><a href="/will"         class="nav-link {% if request.path == '/will'         %}active{% endif %}"><span class="nav-icon">📜</span><span>My Will</span></a></li>
+    <li><a href="/profile"      class="nav-link {% if request.path == '/profile'      %}active{% endif %}"><span class="nav-icon">👤</span><span>Profile</span></a></li>
+  </ul>
+  <div class="sidebar-footer">
+    <a href="/logout" class="logout-btn">⏻ Sign Out</a>
+  </div>
+</nav>
+
+<div class="main-content">
+  <div class="topbar">
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+    <div class="topbar-right">
+      <button class="btn btn-outline btn-sm" onclick="toggleTheme()" id="themeToggleBtn" style="padding:6px 11px;font-size:16px;">
+        <span id="themeIcon">🌙</span>
+      </button>
+      <div style="position:relative;">
+        <button class="btn btn-outline btn-sm" onclick="toggleNotifPanel()" id="notifBtn" style="position:relative;padding:6px 11px;">
+          🔔
+          <span id="notifBadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#dc2626;color:#fff;border-radius:50%;width:17px;height:17px;font-size:9px;font-weight:700;align-items:center;justify-content:center;pointer-events:none;"></span>
+        </button>
+        <div id="notifPanel" style="display:none;position:absolute;right:0;top:calc(100% + 8px);width:310px;background:var(--bg-card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);z-index:300;overflow:hidden;">
+          <div style="padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--bg-secondary);">
+            <span style="font-weight:700;font-size:14px;color:var(--text-primary);">Notifications</span>
+            <button onclick="markAllRead()" style="background:none;border:none;font-size:11px;color:var(--blue-light);cursor:pointer;font-weight:600;">Mark all read</button>
+          </div>
+          <div id="notifList" style="max-height:300px;overflow-y:auto;background:var(--bg-card);"></div>
+        </div>
+      </div>
+      <span class="date-display" id="currentDate"></span>
+    </div>
+  </div>
+  <div class="page-body">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+{% else %}
+{% block public_content %}{% endblock %}
+{% endif %}
+
+<div class="toast-container" id="toastContainer"></div>
+{% block extra_js %}{% endblock %}
+<script>
+function toggleTheme() {
+  const root = document.documentElement;
+  const current = root.getAttribute('data-theme');
+  const newTheme = current === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', newTheme);
+  localStorage.setItem('theme', newTheme);
+  document.getElementById('themeIcon').textContent = newTheme === 'dark' ? '☀️' : '🌙';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block public_content %}
+<style>
+.public-page {
+  background:
+    linear-gradient(160deg, rgba(10,20,60,0.72) 0%, rgba(30,42,74,0.65) 50%, rgba(10,20,60,0.78) 100%),
+    url("{{ url_for('static', filename='images/image.png') }}") center center / cover no-repeat !important;
+}
+</style>
+<div class="public-page" style="align-items:flex-start;padding:40px 20px;">
+  <div class="auth-container" style="max-width:560px;margin:0 auto;">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-brand-icon" style="color:var(--blue);">⚖</div>
+        <div class="auth-brand-name">DigiWill</div>
+        <div class="auth-brand-tagline">Create Your Account</div>
+      </div>
+      <form id="registerForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" class="form-control" id="full_name" placeholder="Your full legal name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date of Birth *</label>
+            <input type="date" class="form-control" id="date_of_birth" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address *</label>
+          <input type="email" class="form-control" id="email" placeholder="your@email.com" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="tel" class="form-control" id="phone" placeholder="+91 98765 43210" maxlength="13">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Residential Address</label>
+          <textarea class="form-control" id="address" placeholder="Your complete address" style="min-height:68px;"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Password *</label>
+            <div style="position:relative;">
+              <input type="password" class="form-control" id="password" placeholder="Min 6 characters" required minlength="6">
+              <button type="button" class="password-toggle" onclick="togglePasswordVisibility('password', this)" style="cursor:pointer;">👁</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm Password *</label>
+            <div style="position:relative;">
+              <input type="password" class="form-control" id="confirm_password" placeholder="Repeat password" required>
+              <button type="button" class="password-toggle" onclick="togglePasswordVisibility('confirm_password', this)" style="cursor:pointer;">👁</button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;" id="registerBtn">
+          Create Account →
+        </button>
+      </form>
+      <div class="auth-footer" style="margin-top:16px;">Already have an account? <a href="/login">Sign in →</a></div>
+      <div class="auth-footer" style="margin-top:8px;"><a href="/" style="color:var(--text-muted);">← Back to Home</a></div>
+    </div>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// Phone number real-time validation and digit limit
+document.getElementById('phone').addEventListener('input', (e) => {
+  const phone = e.target.value;
+  const digits = phone.replace(/\D/g, '');
+  
+  // Check first digit is 6-9
+  if (digits.length > 0) {
+    const firstDigit = parseInt(digits.charAt(0));
+    if (firstDigit < 6 || firstDigit > 9) {
+      e.target.value = '';
+      showToast('Phone number must start with 6-9', 'error');
+      clearPhoneValidationError('phone');
+      return;
+    }
+  }
+  
+  // Enforce 10-digit limit
+  if (digits.length > 10) {
+    e.target.value = digits.slice(0, 10);
+    showToast('Maximum 10 digits allowed', 'info');
+    return;
+  }
+  
+  if (phone && !validatePhoneNumber(phone)) {
+    showPhoneValidationError('phone');
+  } else {
+    clearPhoneValidationError('phone');
+  }
+});
+
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pwd = document.getElementById('password').value;
+  const cpwd = document.getElementById('confirm_password').value;
+  const phone = document.getElementById('phone').value;
+  
+  if (pwd !== cpwd) { showToast('Passwords do not match', 'error'); return; }
+  if (phone && !validatePhoneNumber(phone)) { showToast('Please enter a valid phone number (10 digits)', 'error'); return; }
+  
+  const btn = document.getElementById('registerBtn');
+  setLoading(btn, true);
+  try {
+    const res = await api('/register', 'POST', {
+      full_name: document.getElementById('full_name').value,
+      email: document.getElementById('email').value,
+      password: pwd,
+      phone: phone,
+      date_of_birth: document.getElementById('date_of_birth').value,
+      address: document.getElementById('address').value
+    });
+    if (res.success) {
+      showToast('Account created! Please sign in.', 'success');
+      setTimeout(() => window.location.href = '/login', 1200);
+    }
+  } catch (err) { showToast(err.message || 'Registration failed', 'error'); setLoading(btn, false); }
+});
+</script>
+{% endblock %}

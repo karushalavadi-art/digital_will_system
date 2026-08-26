@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}My Assets — DigiWill{% endblock %}
+{% block page_title %}My Assets{% endblock %}
+{% block content %}
+<div class="section-header">
+  <div>
+    <div class="section-title">Asset Registry</div>
+    <div class="section-subtitle">Manage all your registered assets</div>
+  </div>
+  <button class="btn btn-primary" onclick="openAssetModal()">+ Add Asset</button>
+</div>
+
+<div class="card">
+  <div id="assetsContent">
+    <div style="text-align:center;padding:40px;color:var(--text-muted);"><span class="spinner"></span></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="assetModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="assetModalTitle">Add New Asset</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:2px;">Fill in the asset details below</div>
+      </div>
+      <button class="modal-close" onclick="closeAssetModal()">✕</button>
+    </div>
+    <input type="hidden" id="assetId">
+    <div class="form-group">
+      <label class="form-label">Asset Name *</label>
+      <input type="text" class="form-control" id="assetName" placeholder="e.g. SBI Savings Account, Mumbai Flat">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Asset Type *</label>
+      <select class="form-control" id="assetType">
+        <option value="">Select Type</option>
+        <option value="bank">Bank Account</option>
+        <option value="property">Property / Real Estate</option>
+        <option value="investment">Investment / Stocks / MF</option>
+        <option value="crypto">Cryptocurrency</option>
+        <option value="digital">Digital Assets</option>
+        <option value="vehicle">Vehicle</option>
+        <option value="jewelry">Jewelry / Valuables</option>
+        <option value="insurance">Insurance Policy</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Estimated Value (₹)</label>
+        <input type="number" class="form-control" id="assetValue" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Actual Value (₹)</label>
+        <input type="number" class="form-control" id="assetActualValue" placeholder="0">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Account / Policy Number</label>
+        <input type="text" class="form-control" id="assetAccount" placeholder="Reference number">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Institution / Bank</label>
+        <input type="text" class="form-control" id="assetInstitution" placeholder="e.g. State Bank of India">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Location (for physical assets)</label>
+      <input type="text" class="form-control" id="assetLocation" placeholder="Address or location">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description / Notes</label>
+      <textarea class="form-control" id="assetDesc" placeholder="Additional details..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeAssetModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveAssetBtn" onclick="saveAsset()">Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let assets = [];
+
+async function loadAssets() {
+  try {
+    assets = await api('/api/assets');
+    renderAssets();
+  } catch(err) { showToast('Failed to load assets','error'); }
+}
+
+function renderAssets() {
+  const el = document.getElementById('assetsContent');
+  if (assets.length === 0) {
+    el.innerHTML = `<div class="empty-state">
+      <div class="empty-state-icon">💼</div>
+      <div class="empty-state-title">No Assets Registered Yet</div>
+      <div class="empty-state-desc">Start by adding your first asset.</div>
+      <button class="btn btn-primary" onclick="openAssetModal()">+ Add First Asset</button>
+    </div>`;
+    return;
+  }
+  const totalValue = assets.reduce((s,a) => s+(a.estimated_value||0), 0);
+  el.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+      <div style="font-size:13px;color:var(--text-muted);">${assets.length} assets &nbsp;·&nbsp; Total: <strong style="color:var(--text-primary);">${formatCurrency(totalValue)}</strong></div>
+    </div>
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Asset Name</th><th>Type</th><th>Institution</th><th>Estimated Value</th><th>Nominees</th><th>Added</th><th>Actions</th></tr></thead>
+      <tbody>${assets.map(a => {
+        const t = assetTypes[a.asset_type] || assetTypes.other;
+        const allocCount = a.allocations ? a.allocations.length : 0;
+        return `<tr>
+          <td><div style="display:flex;align-items:center;gap:9px;">
+            <div class="asset-icon" style="background:${t.bg};color:${t.color};">${t.icon}</div>
+            <div><div class="td-primary">${a.asset_name}</div>${a.account_number?`<div style="font-size:11px;color:var(--text-muted);">Acc: ${a.account_number}</div>`:''}</div>
+          </div></td>
+          <td><span class="badge" style="background:${t.bg};color:${t.color};">${t.label}</span></td>
+          <td>${a.institution||'<span style="color:var(--text-muted);">—</span>'}</td>
+          <td class="td-primary">${formatCurrency(a.estimated_value)}</td>
+          <td>${allocCount>0?`<span class="badge badge-green">${allocCount} nominee${allocCount>1?'s':''}</span>`:'<span class="badge badge-gray">Unassigned</span>'}</td>
+          <td style="font-size:12px;color:var(--text-muted);">${a.created_at}</td>
+          <td><div style="display:flex;gap:5px;">
+            <button class="btn btn-outline btn-sm" onclick="editAsset(${a.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteAsset(${a.id},'${a.asset_name.replace(/'/g,'')}')">Delete</button>
+          </div></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>`;
+}
+
+function openAssetModal(editData=null) {
+  document.getElementById('assetModalTitle').textContent = editData ? 'Edit Asset' : 'Add New Asset';
+  document.getElementById('assetId').value          = editData ? editData.id : '';
+  document.getElementById('assetName').value        = editData ? editData.asset_name : '';
+  document.getElementById('assetType').value        = editData ? editData.asset_type : '';
+  document.getElementById('assetValue').value       = editData ? editData.estimated_value : '';
+  document.getElementById('assetActualValue').value = editData ? (editData.actual_value||'') : '';
+  document.getElementById('assetAccount').value     = editData ? (editData.account_number||'') : '';
+  document.getElementById('assetInstitution').value = editData ? (editData.institution||'') : '';
+  document.getElementById('assetLocation').value    = editData ? (editData.location||'') : '';
+  document.getElementById('assetDesc').value        = editData ? (editData.description||'') : '';
+  document.getElementById('saveAssetBtn').textContent = editData ? 'Update Asset' : 'Save Asset';
+  document.getElementById('assetModal').classList.add('active');
+}
+
+function closeAssetModal() { document.getElementById('assetModal').classList.remove('active'); }
+function editAsset(id) { const a = assets.find(x=>x.id===id); if(a) openAssetModal(a); }
+
+async function saveAsset() {
+  const name = document.getElementById('assetName').value.trim();
+  const type = document.getElementById('assetType').value;
+  if (!name || !type) { showToast('Please fill required fields','error'); return; }
+  const btn = document.getElementById('saveAssetBtn');
+  setLoading(btn, true);
+  const id = document.getElementById('assetId').value;
+  const data = {
+    asset_name:document.getElementById('assetName').value,
+    asset_type:type,
+    estimated_value:document.getElementById('assetValue').value||0,
+    actual_value:document.getElementById('assetActualValue').value||0,
+    account_number:document.getElementById('assetAccount').value,
+    institution:document.getElementById('assetInstitution').value,
+    location:document.getElementById('assetLocation').value,
+    description:document.getElementById('assetDesc').value
+  };
+  try {
+    if (id) { await api(`/api/assets/${id}`,'PUT',data); showToast('Asset updated','success'); }
+    else    { await api('/api/assets','POST',data);      showToast('Asset added','success'); }
+    closeAssetModal(); loadAssets();
+  } catch(err) { showToast(err.message||'Failed to save','error'); }
+  setLoading(btn, false);
+}
+
+function deleteAsset(id, name) {
+  confirmDelete(`Delete asset "<strong>${name}</strong>"? All allocations will also be removed.`, async () => {
+    try { await api(`/api/assets/${id}`,'DELETE'); showToast('Asset deleted','success'); loadAssets(); }
+    catch(err) { showToast('Failed to delete','error'); }
+  });
+}
+
+document.getElementById('assetModal').addEventListener('click', e => {
+  if (e.target===document.getElementById('assetModal')) closeAssetModal();
+});
+loadAssets();
+</script>
+{% endblock %}

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Admin Dashboard — DigiWill</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+<script>
+(function() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+</script>
+<style>
+  /* Premium Theme Toggle */
+  .theme-switch-wrapper { display: flex; align-items: center; margin-right: 12px; }
+  .theme-switch { display: inline-block; position: relative; width: 56px; height: 28px; margin: 0; }
+  .theme-switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+    background-color: var(--border-dark); transition: .4s; border-radius: 30px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 6px;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .slider .icon { font-size: 13px; z-index: 1; transition: .4s; line-height: 1; }
+  .slider .icon-sun { opacity: 1; filter: grayscale(0%); }
+  .slider .icon-moon { opacity: 0.5; filter: grayscale(100%); }
+  .slider:before {
+    position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+    background-color: white; transition: .4s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 50%; z-index: 2; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  }
+  input:checked + .slider { background-color: #3b82f6; }
+  input:checked + .slider .icon-sun { opacity: 0.5; filter: grayscale(100%); }
+  input:checked + .slider .icon-moon { opacity: 1; filter: grayscale(0%); }
+  input:checked + .slider:before { transform: translateX(28px); }
+
+  .sidebar { 
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); 
+    border-right: 1px solid rgba(255,255,255,0.05); 
+    box-shadow: 4px 0 24px rgba(0,0,0,0.15); 
+  }
+  .sidebar-brand { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 28px 24px; }
+  .brand-name { background: none; -webkit-text-fill-color: #fff; color: #fff; letter-spacing: 0.5px; font-weight: 800; }
+  .brand-icon { background: linear-gradient(135deg, #ef4444, #b91c1c); box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4); color: #fff; border: none; }
+  
+  .sidebar-user { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; backdrop-filter: blur(10px); }
+  .user-name { color: #ffffff; font-weight: 700; letter-spacing: 0.3px; }
+  .user-role { color: rgba(255,255,255,0.6); }
+  .user-avatar { background: rgba(255,255,255,0.1) !important; color: #fff; border: 1px solid rgba(255,255,255,0.2); font-weight: 800; }
+  
+  .sidebar-footer { border-top: 1px solid rgba(255,255,255,0.08); }
+  .nav-link { color: rgba(255,255,255,0.6); border-left: 3px solid transparent; font-weight: 600; margin-bottom: 4px; border-radius: 12px; }
+  .nav-link:hover { background: rgba(255,255,255,0.05); color: #fff; transform: translateX(4px); }
+  .nav-link.active { background: linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, transparent 100%); color: #fff; border-left-color: #ef4444; }
+
+  .topbar { background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); padding: 16px 36px; box-shadow: 0 4px 20px rgba(0,0,0,0.02); }
+  .topbar-title { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+
+  .tab-bar { display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+  .tab-btn {
+    padding:8px 20px; border-radius:30px; border:1px solid var(--border-dark);
+    background:var(--bg-secondary); color:var(--text-secondary); font-size:13px; font-weight: 600;
+    font-family:var(--font-body); cursor:pointer; transition:all 0.2s ease; box-shadow: var(--shadow-sm);
+  }
+  .tab-btn:hover { border-color:var(--blue); color:var(--blue); transform: translateY(-1px); }
+  .tab-btn.active { background:var(--blue); color:#fff; border-color:var(--blue); box-shadow: 0 4px 12px var(--blue-dim); }
+
+  .will-row { transition: background 0.2s ease; cursor:pointer; }
+  .will-row:hover td { background: var(--bg-hover) !important; }
+
+  .detail-section { margin-bottom:24px; }
+  .detail-section-title { font-size:12px; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .detail-item label { font-size:11px; color:var(--text-muted); display:block; margin-bottom:4px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+  .detail-item span  { font-size:14px; color:var(--text-primary); font-weight:600; }
+
+  .page-section { display:none; animation: fadeIn 0.4s ease; }
+  .page-section.active { display:block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .review-panel { background:var(--bg-secondary); border:1px solid var(--border-dark); border-radius:16px; padding:24px; margin-top:20px; box-shadow: var(--shadow-lg); }
+  .review-panel-title { font-size:13px; font-weight:800; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:16px; display: flex; align-items: center; gap: 8px; }
+
+  .ap-approved { background: rgba(22, 163, 74, 0.1); border: 1px solid rgba(22, 163, 74, 0.2); color: #16a34a; padding: 6px 14px; border-radius: 30px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; box-shadow: 0 2px 8px rgba(22,163,74,0.1); }
+  .ap-rejected { background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.2); color: #dc2626; padding: 6px 14px; border-radius: 30px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; box-shadow: 0 2px 8px rgba(220,38,38,0.1); }
+  .ap-pending  { background: rgba(217, 119, 6, 0.1); border: 1px solid rgba(217, 119, 6, 0.2); color: #d97706; padding: 6px 14px; border-radius: 30px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; box-shadow: 0 2px 8px rgba(217,119,6,0.1); }
+  .ap-none     { background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-muted); padding: 6px 14px; border-radius: 30px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+
+  /* Premium Admin Stats Grid */
+  .stats-grid { display: grid; gap: 24px; margin-bottom: 32px; }
+  .stat-card { 
+    background: var(--bg-card); border: 1px solid var(--border); 
+    border-radius: 20px; padding: 24px; 
+    display: flex; flex-direction: column; 
+    box-shadow: var(--shadow); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer; position: relative; overflow: hidden;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .stat-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); border-color: var(--accent-color); }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; right: 0; width: 120px; height: 120px;
+    background: var(--accent-color); opacity: 0.05; border-radius: 50%;
+    transform: translate(30%, -30%); transition: 0.5s ease;
+  }
+  .stat-card:hover::before { transform: translate(10%, -10%) scale(1.5); opacity: 0.08; }
+  .stat-icon {
+    width: 52px; height: 52px; border-radius: 16px; 
+    background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); 
+    color: var(--accent-color); border: 1px solid var(--icon-bg);
+    display: flex; align-items: center; justify-content: center; 
+    font-size: 24px; margin-bottom: 20px; z-index: 1;
+    box-shadow: 0 8px 16px var(--icon-bg);
+  }
+  .stat-value { font-size: 32px; font-weight: 800; color: var(--text-primary); font-family: var(--font-display); line-height: 1.1; z-index: 1; margin-bottom: 6px; }
+  .stat-label { font-size: 13px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; z-index: 1; }
+
+  /* Premium Tables */
+  .card { border-radius: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--bg-card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .table-wrapper { border-radius: 16px; border: 1px solid var(--border); overflow: hidden; background: var(--bg-secondary); }
+  thead th { background: rgba(0,0,0,0.02); font-weight: 800; letter-spacing: 0.8px; padding: 16px 20px; font-size: 11px; }
+  [data-theme="dark"] thead th { background: rgba(255,255,255,0.02); }
+  tbody td { padding: 18px 20px; border-bottom: 1px solid var(--border); }
+</style>
+<script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">🛡</div>
+    <span class="brand-name">Admin Panel</span>
+  </div>
+  <div class="sidebar-user">
+    <div class="user-avatar" style="background:rgba(255,255,255,0.2);">A</div>
+    <div class="user-info">
+      <span class="user-name">{{ session.admin_username }}</span>
+      <span class="user-role">Administrator</span>
+    </div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#" class="nav-link active" onclick="showSection('dashboard',this)"><span class="nav-icon">📊</span><span>Dashboard</span></a></li>
+    <li><a href="#" class="nav-link" onclick="showSection('wills',this)">
+      <span class="nav-icon">📜</span><span>Will Reviews</span>
+      <span id="pendingBadge" style="display:none;margin-left:auto;background:#fff;color:var(--red);border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;"></span>
+    </a></li>
+    <li><a href="#" class="nav-link" onclick="showSection('users',this)"><span class="nav-icon">👥</span><span>All Users</span></a></li>
+  </ul>
+  <div class="sidebar-footer">
+    <a href="/admin/logout" class="logout-btn">⏻ Sign Out</a>
+    <a href="/" style="display:block;font-size:12px;color:rgba(255,255,255,0.4);padding:6px 10px;margin-top:4px;text-decoration:none;">← User Site</a>
+  </div>
+</nav>
+
+<div class="main-content">
+  <div class="topbar">
+    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+    <div class="topbar-title" id="pageTitle">Dashboard</div>
+    <div class="topbar-right">
+      <div class="theme-switch-wrapper">
+        <label class="theme-switch" for="checkboxTheme" title="Toggle Theme">
+          <input type="checkbox" id="checkboxTheme" />
+          <div class="slider">
+            <span class="icon icon-sun">☀️</span>
+            <span class="icon icon-moon">🌙</span>
+          </div>
+        </label>
+      </div>
+      <span style="background:#fef2f2;color:var(--red);border:1px solid #fecaca;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;">🛡 Administrator</span>
+      <span class="date-display" id="currentDate"></span>
+    </div>
+  </div>
+
+  <div class="page-body">
+
+    <!-- Dashboard -->
+    <div class="page-section active" id="section-dashboard">
+      <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+        <div class="stat-card" onclick="goToSection('users')" style="--accent-color:#2563eb;--icon-bg:rgba(37,99,235,0.08);"><div class="stat-icon">👥</div><div class="stat-value" id="ds-users">—</div><div class="stat-label">Total Users</div></div>
+        <div class="stat-card" onclick="goToSection('wills', 'all')" style="--accent-color:#7c3aed;--icon-bg:rgba(124,58,237,0.08);"><div class="stat-icon">📜</div><div class="stat-value" id="ds-wills">—</div><div class="stat-label">Total Wills</div></div>
+        <div class="stat-card" onclick="goToSection('wills', 'pending')" style="--accent-color:#d97706;--icon-bg:rgba(217,119,6,0.08);"><div class="stat-icon">⏳</div><div class="stat-value" id="ds-pending">—</div><div class="stat-label">Pending Review</div></div>
+        <div class="stat-card" onclick="goToSection('wills', 'approved')" style="--accent-color:#16a34a;--icon-bg:rgba(22,163,74,0.08);"><div class="stat-icon">✓</div><div class="stat-value" id="ds-approved">—</div><div class="stat-label">Approved</div></div>
+        <div class="stat-card" onclick="goToSection('wills', 'rejected')" style="--accent-color:#dc2626;--icon-bg:rgba(220,38,38,0.08);"><div class="stat-icon">✗</div><div class="stat-value" id="ds-rejected">—</div><div class="stat-label">Rejected</div></div>
+        <div class="stat-card" onclick="goToSection('assets')" style="--accent-color:#0891b2;--icon-bg:rgba(8,145,178,0.08);"><div class="stat-icon">💼</div><div class="stat-value" id="ds-assets">—</div><div class="stat-label">Total Assets</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recently Updated Wills</div>
+          <button class="btn btn-sm" onclick="showSection('wills',null)" style="background:#fef2f2;color:var(--red);border-color:#fecaca;">View All →</button>
+        </div>
+        <div id="recentWillsTable"></div>
+      </div>
+    </div>
+
+    <!-- Will Reviews -->
+    <div class="page-section" id="section-wills">
+      <div class="section-header" style="margin-bottom:14px;">
+        <div><div class="section-title">Will Reviews</div><div class="section-subtitle">Review, approve or reject submitted wills</div></div>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="filterWills('pending',this)">⏳ Pending</button>
+        <button class="tab-btn" onclick="filterWills('approved',this)">✓ Approved</button>
+        <button class="tab-btn" onclick="filterWills('rejected',this)">✗ Rejected</button>
+        <button class="tab-btn" onclick="filterWills('all',this)">All Wills</button>
+      </div>
+      <div class="card"><div id="willsTable"><div style="text-align:center;padding:40px;"><span class="spinner"></span></div></div></div>
+    </div>
+
+    <!-- Users -->
+    <div class="page-section" id="section-users">
+      <div class="section-header" style="margin-bottom:14px;">
+        <div><div class="section-title">Registered Users</div><div class="section-subtitle">All users registered on DigiWill</div></div>
+      </div>
+      <div class="card"><div id="usersTable"><div style="text-align:center;padding:40px;"><span class="spinner"></span></div></div></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Will Detail Modal -->
+<div class="modal-overlay" id="willDetailModal">
+  <div class="modal modal-xl" style="max-height:88vh;overflow-y:auto;">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="detailTitle">Will Details</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:3px;" id="detailSubtitle"></div>
+      </div>
+      <button class="modal-close" onclick="closeDetailModal()">✕</button>
+    </div>
+    <div id="willDetailContent"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+let currentWillFilter = 'pending';
+let summaryNominees   = [];
+
+function showSection(name, linkEl) {
+  document.querySelectorAll('.page-section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l=>l.classList.remove('active'));
+  document.getElementById('section-'+name).classList.add('active');
+  if (linkEl) linkEl.classList.add('active');
+  const titles = {dashboard:'Dashboard',wills:'Will Reviews',users:'All Users'};
+  document.getElementById('pageTitle').textContent = titles[name]||name;
+  if (name==='wills')     loadWills(currentWillFilter);
+  if (name==='users')     loadUsers();
+  if (name==='dashboard') loadDashboard();
+}
+
+function goToSection(sectionName, filterValue) {
+  if (sectionName === 'assets') {
+    showToast('Asset details are visible within individual wills.', 'info');
+    return;
+  }
+  const links = Array.from(document.querySelectorAll('.nav-link'));
+  const link = links.find(el => el.getAttribute('onclick') && el.getAttribute('onclick').includes(`showSection('${sectionName}'`));
+  
+  if (sectionName === 'wills' && filterValue) {
+    const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+    const btn = tabs.find(el => el.getAttribute('onclick') && el.getAttribute('onclick').includes(`filterWills('${filterValue}'`));
+    if (btn) {
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentWillFilter = filterValue;
+    }
+  }
+  showSection(sectionName, link);
+}
+
+async function loadDashboard() {
+  try {
+    const d = await api('/api/admin/stats');
+    document.getElementById('ds-users').textContent    = d.total_users;
+    document.getElementById('ds-wills').textContent    = d.total_wills;
+    document.getElementById('ds-pending').textContent  = d.pending;
+    document.getElementById('ds-approved').textContent = d.approved;
+    document.getElementById('ds-rejected').textContent = d.rejected;
+    document.getElementById('ds-assets').textContent   = d.total_assets;
+    const badge = document.getElementById('pendingBadge');
+    if (d.pending>0) { badge.textContent=d.pending; badge.style.display='inline'; }
+    const tbl = document.getElementById('recentWillsTable');
+    if (!d.recent_wills||d.recent_wills.length===0) {
+      tbl.innerHTML=`<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-state-title">No wills yet</div></div>`; return;
+    }
+    tbl.innerHTML=`<div class="table-wrapper"><table>
+      <thead><tr><th>User</th><th>Will Title</th><th>Status</th><th>Approval</th><th>Updated</th><th>Action</th></tr></thead>
+      <tbody>${d.recent_wills.map(w=>`<tr class="will-row">
+        <td><div class="td-primary">${w.full_name}</div><div style="font-size:11px;color:var(--text-muted);">${w.email}</div></td>
+        <td class="td-primary">${w.title||'—'}</td>
+        <td>${statusBadge(w.status)}</td>
+        <td>${approvalBadge(w.approval_status)}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${w.updated_at}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="openWillDetail(${w.id})">Review</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  } catch(e) { showToast('Failed to load stats','error'); }
+}
+
+async function loadWills(filter) {
+  currentWillFilter=filter;
+  document.getElementById('willsTable').innerHTML=`<div style="text-align:center;padding:40px;"><span class="spinner"></span></div>`;
+  try {
+    const wills = await api('/api/admin/wills?status='+filter);
+    const tbl = document.getElementById('willsTable');
+    if (wills.length===0) { tbl.innerHTML=`<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-state-title">No wills found</div></div>`; return; }
+    tbl.innerHTML=`<div class="table-wrapper"><table>
+      <thead><tr><th>User</th><th>Will Title</th><th>Assets</th><th>Nominees</th><th>Status</th><th>Approval</th><th>Submitted</th><th>Action</th></tr></thead>
+      <tbody>${wills.map(w=>`<tr class="will-row">
+        <td><div class="td-primary">${w.full_name}</div><div style="font-size:11px;color:var(--text-muted);">${w.email}</div></td>
+        <td class="td-primary">${w.title||'Untitled'}</td>
+        <td><span class="badge badge-blue">${w.asset_count}</span></td>
+        <td><span class="badge badge-purple">${w.nominee_count}</span></td>
+        <td>${statusBadge(w.status)}</td>
+        <td>${approvalBadge(w.approval_status)}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${w.submitted_at||'—'}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="openWillDetail(${w.id})">📋 Review</button></td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  } catch(e) { showToast('Failed to load wills','error'); }
+}
+
+function filterWills(filter,btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  loadWills(filter);
+}
+
+async function openWillDetail(willId) {
+  document.getElementById('willDetailContent').innerHTML=`<div style="text-align:center;padding:40px;"><span class="spinner"></span></div>`;
+  document.getElementById('willDetailModal').classList.add('active');
+  try {
+    const d = await api('/api/admin/will/'+willId);
+    const w = d.will;
+    document.getElementById('detailTitle').textContent = w.title||'Will Details';
+    document.getElementById('detailSubtitle').innerHTML = `${w.full_name} &nbsp;·&nbsp; ${approvalBadge(w.approval_status)}`;
+
+    const assetRows = d.assets.map(a => {
+      const t = assetTypes[a.asset_type]||assetTypes.other;
+      const allocs = a.allocations.map(al=>`${al.nominee_name} (${al.relationship}): ${al.percentage}%`).join(', ')||'—';
+      return `<tr><td><div style="display:flex;align-items:center;gap:8px;">
+        <div style="width:26px;height:26px;background:${t.bg};color:${t.color};border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;">${t.icon}</div>
+        <span class="td-primary">${a.asset_name}</span></div></td>
+        <td><span class="badge" style="background:${t.bg};color:${t.color};">${t.label}</span></td>
+        <td>${formatCurrency(a.estimated_value)}</td>
+        <td style="font-size:12px;color:var(--text-secondary);">${allocs}</td></tr>`;
+    }).join('');
+
+    const nomRows = d.nominees.map(n=>`<tr>
+      <td class="td-primary">${n.full_name}</td>
+      <td><span class="badge badge-blue">${n.relationship}</span></td>
+      <td style="font-size:12px;">${n.email||'—'}</td>
+      <td style="font-size:12px;">${n.phone||'—'}</td>
+      <td style="font-size:12px;">${n.id_proof_type?n.id_proof_type+': '+(n.id_proof_number||'—'):'—'}</td>
+    </tr>`).join('');
+
+    const canReview = w.status==='finalized' && w.approval_status!=='approved';
+    const reviewPanel = canReview ? `
+      <div class="review-panel">
+        <div class="review-panel-title">🛡 Admin Review</div>
+        <div class="form-group">
+          <label class="form-label">Remarks / Notes (optional)</label>
+          <textarea class="form-control" id="adminRemarks" placeholder="Add feedback for the user..." style="min-height:75px;"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button class="btn btn-success btn-lg" style="flex:1;justify-content:center;" onclick="reviewWill(${w.id},'approve')">✓ Approve Will</button>
+          <button class="btn btn-danger btn-lg"  style="flex:1;justify-content:center;" onclick="reviewWill(${w.id},'reject')">✗ Return for Revision</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:10px;text-align:center;">📧 User will be notified by email automatically.</div>
+      </div>` :
+      w.approval_status==='approved' ? `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:16px;text-align:center;margin-top:12px;"><div style="color:#16a34a;font-size:22px;margin-bottom:6px;">✓</div><div style="font-weight:700;color:#16a34a;">Approved</div>${w.admin_remarks?`<div style="font-size:13px;color:var(--text-muted);margin-top:5px;">${w.admin_remarks}</div>`:''}<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Reviewed: ${w.reviewed_at}</div></div>` :
+      w.approval_status==='rejected' ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:16px;text-align:center;margin-top:12px;"><div style="color:#dc2626;font-size:22px;margin-bottom:6px;">✗</div><div style="font-weight:700;color:#dc2626;">Returned for Revision</div>${w.admin_remarks?`<div style="font-size:13px;color:var(--text-muted);margin-top:5px;">${w.admin_remarks}</div>`:''}<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Reviewed: ${w.reviewed_at}</div></div>` :
+      `<div style="background:var(--bg-primary);border:1px solid var(--border);border-radius:9px;padding:16px;text-align:center;margin-top:12px;color:var(--text-muted);font-size:14px;">This will is still a draft and has not been submitted for review.</div>`;
+
+    document.getElementById('willDetailContent').innerHTML = `
+      <div class="detail-section">
+        <div class="detail-section-title">Testator Information</div>
+        <div class="detail-grid">
+          <div class="detail-item"><label>Full Name</label><span>${w.full_name}</span></div>
+          <div class="detail-item"><label>Email</label><span>${w.email}</span></div>
+          <div class="detail-item"><label>Phone</label><span>${w.phone||'—'}</span></div>
+          <div class="detail-item"><label>Submitted</label><span>${w.submitted_at||'—'}</span></div>
+        </div>
+      </div>
+      ${w.personal_message?`<div class="detail-section"><div class="detail-section-title">Personal Message</div><div style="background:var(--bg-primary);border-left:3px solid var(--blue);padding:12px 14px;border-radius:0 6px 6px 0;font-style:italic;color:var(--text-secondary);font-size:14px;line-height:1.7;">"${w.personal_message}"</div></div>`:''}
+      ${d.assets.length>0?`<div class="detail-section"><div class="detail-section-title">Assets (${d.assets.length})</div><div class="table-wrapper"><table><thead><tr><th>Asset</th><th>Type</th><th>Value</th><th>Allocated To</th></tr></thead><tbody>${assetRows}</tbody></table></div></div>`:''}
+      ${d.nominees.length>0?`<div class="detail-section"><div class="detail-section-title">Nominees (${d.nominees.length})</div><div class="table-wrapper"><table><thead><tr><th>Name</th><th>Relationship</th><th>Email</th><th>Phone</th><th>ID Proof</th></tr></thead><tbody>${nomRows}</tbody></table></div></div>`:''}
+      ${reviewPanel}
+    `;
+  } catch(e) { document.getElementById('willDetailContent').innerHTML=`<div class="empty-state"><div class="empty-state-title">Failed to load</div></div>`; }
+}
+
+async function reviewWill(willId, action) {
+  const remarks = document.getElementById('adminRemarks')?.value||'';
+  if (!confirm(`${action==='approve'?'Approve':'Return for revision'} this will? User will be notified by email.`)) return;
+  try {
+    const res = await api(`/api/admin/will/${willId}/review`,'POST',{action,remarks});
+    let msg = res.message;
+    if (res.email_sent) {
+      msg += ' 📧 Email sent to user.';
+    } else {
+      msg += ' ⚠ Email not sent.';
+      if (res.email_error) msg += ` Error: ${res.email_error}`;
+    }
+    showToast(msg, res.email_sent?'success':'warning');
+    closeDetailModal(); loadDashboard();
+    if (currentWillFilter) loadWills(currentWillFilter);
+  } catch(e) { showToast(e.message||'Review failed','error'); }
+}
+
+function closeDetailModal() { document.getElementById('willDetailModal').classList.remove('active'); }
+
+async function loadUsers() {
+  try {
+    const users = await api('/api/admin/users');
+    const tbl = document.getElementById('usersTable');
+    if (!users.length) { tbl.innerHTML=`<div class="empty-state"><div class="empty-state-icon">👥</div><div class="empty-state-title">No users yet</div></div>`; return; }
+    tbl.innerHTML=`<div class="table-wrapper"><table>
+      <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Assets</th><th>Nominees</th><th>Will Status</th><th>Joined</th></tr></thead>
+      <tbody>${users.map((u,i)=>`<tr>
+        <td style="color:var(--text-muted);">${i+1}</td>
+        <td class="td-primary">${u.full_name}</td>
+        <td style="color:var(--text-secondary);">${u.email}</td>
+        <td style="color:var(--text-muted);">${u.phone||'—'}</td>
+        <td><span class="badge badge-blue">${u.asset_count}</span></td>
+        <td><span class="badge badge-purple">${u.nominee_count}</span></td>
+        <td>${approvalBadge(u.will_status||'none')}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${u.created_at}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  } catch(e) { showToast('Failed to load users','error'); }
+}
+
+function statusBadge(s) {
+  const map = {draft:`<span class="badge badge-blue">Draft</span>`,finalized:`<span class="badge badge-amber">Submitted</span>`};
+  return map[s]||`<span class="badge badge-gray">${s||'—'}</span>`;
+}
+function approvalBadge(s) {
+  const map = {approved:`<span class="ap-approved">✓ Approved</span>`,rejected:`<span class="ap-rejected">✗ Rejected</span>`,pending:`<span class="ap-pending">⏳ Pending</span>`,none:`<span class="ap-none">Not Submitted</span>`};
+  return map[s]||`<span class="ap-none">${s||'—'}</span>`;
+}
+
+document.getElementById('willDetailModal').addEventListener('click', e=>{
+  if(e.target===document.getElementById('willDetailModal')) closeDetailModal();
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const themeCheckbox = document.getElementById('checkboxTheme');
+  if (themeCheckbox) {
+    themeCheckbox.checked = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeCheckbox.addEventListener('change', function() {
+      const newTheme = this.checked ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+    });
+  }
+  loadDashboard();
+});
+</script>
+</body>
+</html>
